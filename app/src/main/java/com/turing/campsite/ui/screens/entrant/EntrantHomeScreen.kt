@@ -92,6 +92,7 @@ fun EntrantHomeScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         campsiteViewModel.loadAll()
+        lotteryViewModel.loadOpen()
     }
 
     val activeCampsites = campsites.filter { it.statusLabel.equals("Active", ignoreCase = true) }
@@ -110,17 +111,14 @@ fun EntrantHomeScreen(
         }
         var matchesDate = true
         if (filterDate != null) {
-            val campsiteLottery = lottery.find { it.campsiteID == campsite.id }
-            val startTimestamp = campsiteLottery?.bookingStart
-            val endTimestamp = campsiteLottery?.bookingEnd
-            if (startTimestamp != null && endTimestamp != null) {
-                val startMillis = startTimestamp.toDate().time
-                val endMillis = endTimestamp.toDate().time
-
-                matchesDate = filterDate!! in startMillis..endMillis
-
-            } else {
-                matchesDate = false
+            matchesDate = lottery.any { campsiteLottery ->
+                val isSameCampsite = campsiteLottery.campsiteID == campsite.id
+                val startTimestamp = campsiteLottery.bookingStart
+                val endTimestamp = campsiteLottery.bookingEnd
+                isSameCampsite &&
+                        startTimestamp != null &&
+                        endTimestamp != null &&
+                        (filterDate!! in startTimestamp.toDate().time..endTimestamp.toDate().time)
             }
         }
 

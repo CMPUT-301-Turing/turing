@@ -91,10 +91,10 @@ fun EntrantCampsiteDetailsScreen(
         val currentLot = lotteryViewModel.selectedLottery
         var showLeaveCommentBox by remember { mutableStateOf(false) }
         var campsite_comment by remember { mutableStateOf("") }
-        var campsite_rating by remember { mutableStateOf(0) }
+        var campsite_rating by remember { mutableStateOf(1) }
         val sheetState = rememberModalBottomSheetState()//
         val scope = rememberCoroutineScope()//
-        var sliderValue by remember { mutableFloatStateOf(0f) }
+        var sliderValue by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(campsiteId) {
         campsiteViewModel.select(campsiteId)
@@ -293,8 +293,8 @@ fun EntrantCampsiteDetailsScreen(
                     Slider(
                         value= sliderValue,
                         onValueChange= {sliderValue = it},
-                        valueRange = 0f..5f,
-                        steps= 4
+                        valueRange = 1f..5f,
+                        steps= 3
                     )
 
 
