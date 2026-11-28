@@ -17,8 +17,10 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.model.Review
+import java.text.SimpleDateFormat
+import java.util.Locale
 import com.turing.campsite.data.model.Campsite
 
 private val PageBackground = Color(0xFFF6F4ED)
@@ -247,7 +252,10 @@ fun CampsiteLocationCard(
 fun CampsiteReviewsSection(
     rating: String,
     reviewCount: Int,
-    onLeaveReviewClick: (() -> Unit)? = null
+    onLeaveReviewClick: (() -> Unit)? = null,
+    reviews: List<Review>? = null,
+    onRemoveReview: ((Review) -> Unit)? = null,
+    isRemoving: Boolean = false
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -279,7 +287,9 @@ fun CampsiteReviewsSection(
             )
         }
 
-        if (onLeaveReviewClick != null) {
+        if (reviews != null) {
+            CampsiteReviewList(reviews, onRemoveReview, isRemoving)
+        } else if (onLeaveReviewClick != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(9.dp),
@@ -318,6 +328,8 @@ fun CampsiteReviewsSection(
                 }
             }
 
+        }
+        if (onLeaveReviewClick != null) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -660,3 +672,36 @@ fun CampsitePoliciesCard(
     }
 }
 
+
+@Composable
+private fun CampsiteReviewList(
+    reviews: List<Review>,
+    onRemoveReview: ((Review) -> Unit)?,
+    isRemoving: Boolean
+) {
+    if (reviews.isEmpty()) Text("No reviews yet.", color = SecondaryText)
+    for (review in reviews) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(9.dp),
+            color = CardBackground,
+            border = BorderStroke(1.dp, CardBorder)
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(review.createdAt.toDate()),
+                        fontSize = 11.sp, color = PrimaryColor
+                    )
+                    Text("★ ${review.rating}", fontSize = 12.sp, color = StarColor)
+                }
+                Text(review.comment.ifBlank { "No written review." }, fontSize = 12.sp, color = SecondaryText)
+                if (onRemoveReview != null) {
+                    TextButton(
+                        onClick = { onRemoveReview(review) }, enabled = !isRemoving
+                    ) { Text("Remove review", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
+    }
+}

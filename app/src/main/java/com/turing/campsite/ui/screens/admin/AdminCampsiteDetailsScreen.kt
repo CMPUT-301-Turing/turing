@@ -1,5 +1,5 @@
 /* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
- * Scope: Read-only admin details using shared campsite presentation; no moderation actions.
+ * Scope: Admin details and confirmed removal of entire reviews and ratings (#109, #110).
  */
 package com.turing.campsite.ui.screens.admin
 
@@ -10,12 +10,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.model.Review
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.ui.components.CampsiteCover
 import com.turing.campsite.ui.components.CampsiteInformationCard
@@ -26,11 +28,14 @@ import com.turing.campsite.ui.components.CampsiteReviewsSection
 @Composable
 fun AdminCampsiteDetailsScreen(
     campsite: Campsite?,
+    reviews: List<Review>,
     isLoading: Boolean,
     errorMessage: String?,
     onBackClick: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onRemoveReview: (String) -> Unit
 ) {
+    var pendingReviewId by rememberSaveable(campsite?.id) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(Color(0xFFF6F4ED))) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBackClick) {
@@ -63,7 +68,10 @@ fun AdminCampsiteDetailsScreen(
                     CampsiteLocationCard(campsite.location)
                     CampsiteReviewsSection(
                         rating = "%.2f".format(campsite.ratingAverage),
-                        reviewCount = campsite.ratingCount
+                        reviewCount = campsite.ratingCount,
+                        reviews = reviews,
+                        onRemoveReview = { pendingReviewId = it.id },
+                        isRemoving = isLoading
                     )
                     CampsitePoliciesCard(
                         rulesText = campsite.rulesText,
@@ -74,4 +82,19 @@ fun AdminCampsiteDetailsScreen(
             }
         }
     }
+    pendingReviewId?.let { reviewId ->
+        AlertDialog(
+            onDismissRequest = { pendingReviewId = null },
+            title = { Text("Remove review and rating?") },
+            text = { Text("The entire review, including its rating and comment, will be permanently removed. The campsite's rating will be updated.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingReviewId = null
+                    onRemoveReview(reviewId)
+                }, enabled = !isLoading) { Text("Remove review") }
+            },
+            dismissButton = { TextButton(onClick = { pendingReviewId = null }) { Text("Cancel") } }
+        )
+    }
+
 }

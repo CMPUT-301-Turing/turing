@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.data.model.Review
 import com.turing.campsite.data.repository.CampsiteRepository
+import com.turing.campsite.data.service.ReviewDeletionService
 import com.turing.campsite.data.service.CampsiteDeletionResult
 import com.turing.campsite.data.service.CampsiteDeletionService
 
@@ -36,7 +37,8 @@ import com.turing.campsite.data.service.CampsiteDeletionService
  */
 class CampsiteViewModel(
     private val repository: CampsiteRepository = CampsiteRepository(),
-    deletionService: CampsiteDeletionService? = null
+    deletionService: CampsiteDeletionService? = null,
+    reviewDeletionService: ReviewDeletionService? = null
 ) : BaseViewModel() {
 
     // Create the default service only when deletion is requested. This lets
@@ -44,6 +46,10 @@ class CampsiteViewModel(
     // additional Firestore repositories.
     private val campsiteDeletionService by lazy {
         deletionService ?: CampsiteDeletionService(campsiteRepository = repository)
+    }
+
+    private val reviewDeletionService by lazy {
+        reviewDeletionService ?: ReviewDeletionService(campsites = repository)
     }
 
     var campsites by mutableStateOf<List<Campsite>>(emptyList())
@@ -153,6 +159,21 @@ class CampsiteViewModel(
                     }
                 }
 
+            }
+        }
+    }
+
+    /** Remove the entire submission, then refresh details and the shared browse list. */
+    fun removeReview(campsiteId: String, reviewId: String) {
+        if (isLoading) return
+        launchCall {
+            reviewDeletionService.delete(campsiteId, reviewId)
+            val updated = repository.get(campsiteId)
+            reviews = repository.listReviews(campsiteId)
+            selectedCampsite = updated
+            if (updated != null) {
+                campsites = campsites.map { if (it.id == campsiteId) updated else it }
+                ownerCampsites = ownerCampsites.map { if (it.id == campsiteId) updated else it }
             }
         }
     }

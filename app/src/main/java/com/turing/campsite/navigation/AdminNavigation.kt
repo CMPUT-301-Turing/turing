@@ -145,12 +145,15 @@ fun NavGraphBuilder.adminGraph(
             val parent = remember(backStackEntry) { navController.getBackStackEntry(Routes.ADMIN_GRAPH) }
             val campsiteViewModel: CampsiteViewModel = viewModel(parent)
             LaunchedEffect(campsiteId) { campsiteViewModel.select(campsiteId) }
+            val campsite = campsiteViewModel.selectedCampsite?.takeIf { it.id == campsiteId }
             AdminCampsiteDetailsScreen(
-                campsite = campsiteViewModel.selectedCampsite?.takeIf { it.id == campsiteId },
+                campsite = campsite,
+                reviews = if (campsite == null) emptyList() else campsiteViewModel.reviews,
                 isLoading = campsiteViewModel.isLoading,
                 errorMessage = campsiteViewModel.errorMessage,
                 onBackClick = { navController.popBackStack() },
-                onRetry = { campsiteViewModel.select(campsiteId) }
+                onRetry = { campsiteViewModel.select(campsiteId) },
+                onRemoveReview = { reviewId -> campsiteViewModel.removeReview(campsiteId, reviewId) }
             )
         }
 

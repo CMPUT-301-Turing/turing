@@ -191,6 +191,31 @@ service cloud.firestore {
         && after == before.removeAll(removed)
         && deletionPlanContains(removed[0].entrantId, 'lotteryIds', id);
     }
+    // A review and its rating contribution are written in the same transaction.
+    function reviewAggregateWritten(campsiteId, reviewId, delta) {
+      let before = get(/databases/$(database)/documents/campsites/$(campsiteId)).data;
+      let after = getAfter(/databases/$(database)/documents/campsites/$(campsiteId)).data;
+      return after.ratingReviewId == reviewId
+        && after.ratingCount == before.get('ratingCount', 0) + delta
+        && !('deletion' in before) && !('reviewCleanupUserId' in before);
+    }
+    function validReviewRatingUpdate(id) {
+      let after = request.resource.data;
+      let reviewId = after.ratingReviewId;
+      let path = /databases/$(database)/documents/campsites/$(id)/reviews/$(reviewId);
+      let added = !exists(path) && existsAfter(path);
+      let review = added ? getAfter(path).data : get(path).data;
+      let delta = added ? 1 : -1;
+      let count = resource.data.get('ratingCount', 0) + delta;
+      let average = count == 0 ? 0 :
+        (resource.data.get('ratingAverage', 0) * resource.data.get('ratingCount', 0) + delta * review.rating) / count;
+      return activeActor() && available(id) && !('reviewCleanupUserId' in resource.data)
+        && after.diff(resource.data).affectedKeys().hasOnly(['ratingAverage', 'ratingCount', 'ratingReviewId'])
+        && review.rating >= 1 && review.rating <= 5
+        && ((added && review.entrantId == request.auth.uid) || (!added && !existsAfter(path) && isAdmin()))
+        && count >= 0 && after.ratingCount == count
+        && after.ratingAverage - average < 0.000001 && average - after.ratingAverage < 0.000001;
+    }
     function startsReviewCleanup(id) {
       let uid = request.resource.data.reviewCleanupUserId;
       let review = request.resource.data.reviewCleanupReviewId;
@@ -264,7 +289,7 @@ service cloud.firestore {
       allow create: if activeActor() && request.resource.data.ownerId == request.auth.uid
         && !('deletion' in request.resource.data) && !('reviewCleanupUserId' in request.resource.data)
         && !('reviewCleanupReviewId' in request.resource.data);
-      allow update: if startsReviewCleanup(id) || finishesReviewCleanup(id)
+      allow update: if validReviewRatingUpdate(id) || startsReviewCleanup(id) || finishesReviewCleanup(id)
         || ((isAdmin() || ownsCampsite(id)) && request.resource.data.ownerId == resource.data.ownerId
             && validDeletionUpdate() && retainsReviewCleanup()
             && (activeActor() || (canRunUserDeletion(request.auth.uid)
@@ -274,8 +299,10 @@ service cloud.firestore {
       match /reviews/{reviewId} {
         allow read: if readActor();
         allow create: if activeActor() && request.resource.data.entrantId == request.auth.uid
-          && available(id) && !('reviewCleanupUserId' in get(/databases/$(database)/documents/campsites/$(id)).data);
-        allow delete: if (activeActor() && isAdmin()) || cleanupAllowed(id) || userCleanup(resource.data.entrantId);
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && available(id) && reviewAggregateWritten(id, reviewId, 1);
+        allow delete: if (activeActor() && isAdmin() && reviewAggregateWritten(id, reviewId, -1))
+          || cleanupAllowed(id) || userCleanup(resource.data.entrantId);
       }
     }
     match /lotteries/{id} {
