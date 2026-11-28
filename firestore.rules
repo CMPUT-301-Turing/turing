@@ -325,7 +325,8 @@ service cloud.firestore {
       allow delete: if cleanupAllowed(resource.data.campsiteId) || userCleanup(resource.data.entrantId) || userCleanup(resource.data.ownerId);
     }
     match /notifications/{id} {
-      allow read: if readActor() && (resource.data.toUserId == request.auth.uid || isAdmin()
+      allow read: if readActor() && (resource.data.toUserId == request.auth.uid
+        || resource.data.fromUserId == request.auth.uid || isAdmin()
         || userCleanup(resource.data.toUserId) || userCleanup(resource.data.fromUserId));
       allow create: if removalNotificationCreate()
         || (activeActor() && request.resource.data.fromUserId == request.auth.uid && unblocked(request.resource.data.toUserId)

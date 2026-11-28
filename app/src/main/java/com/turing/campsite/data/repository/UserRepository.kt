@@ -57,6 +57,36 @@ class UserRepository {
         return user
     }
 
+    /** Observe profile edits and role changes without replacing the authenticated account. */
+    fun observe(uid: String): Flow<User?> = callbackFlow {
+        val listener = users.document(uid).addSnapshotListener { snapshot, failure ->
+            if (failure != null) {
+                close(failure)
+            } else {
+                try {
+                    val user = if (snapshot == null || !snapshot.exists()) null else {
+                        // A missing roles field must not inherit User's new-account defaults.
+                        val roles = snapshot.get("roles") as? List<*>
+                            ?: error("Your profile has no role information")
+                        val user = snapshot.toObject(User::class.java)
+                            ?: error("Your profile could not be loaded")
+                        user.roles = roles.map { role ->
+                            check(role is String) { "Your profile has invalid role information" }
+                            com.turing.campsite.data.model.UserRole.entries.firstOrNull { it.name == role }
+                                ?: error("Your profile has invalid role information")
+                        }
+                        user.id = snapshot.id
+                        user
+                    }
+                    trySend(user)
+                } catch (failure: Exception) {
+                    close(failure)
+                }
+            }
+        }
+        awaitClose { listener.remove() }
+    }
+
     /** Deletion decisions use a server read so cached roles cannot authorize removal. */
     suspend fun getForDeletion(uid: String): User? {
         val doc = users.document(uid).get(Source.SERVER).await()

@@ -74,12 +74,14 @@ class LotteryRepository {
     suspend fun findLot(campsiteId: String): Lottery? {
         val db = Firebase.firestore
         val snapshot = db.collection("lotteries")
-            .whereEqualTo("campsiteID", campsiteId)
+            .whereArrayContains("campsiteID", campsiteId)
             .get()
             .await()
-
         val document = snapshot.documents.firstOrNull()
-        val lottery = getLottery(document!!.id)
+        if (document ==  null){
+            return document
+        }
+        val lottery = getLottery(document.id)
         return lottery
     }
 
@@ -94,7 +96,7 @@ class LotteryRepository {
      */
     suspend fun listByCampsite(campsiteId: String): List<Lottery> {
         val snapshot = lotteries
-            .whereEqualTo("campsiteID", campsiteId)
+            .whereArrayContains("campsiteID", campsiteId)
             .get()
             .await()
 
@@ -219,7 +221,7 @@ class LotteryRepository {
      */
     suspend fun listOpen(): List<Lottery> {
         val snapshot = lotteries
-            .whereEqualTo("status", "open")
+            .whereEqualTo("status", "Active")
             .get()
             .await()
 
@@ -233,8 +235,8 @@ class LotteryRepository {
     /**
      * Loads the lotteries created by one owner.
      *
-     * @param ownerId the uid of the owner
-     * @return the lotteries whose ownerId matches
+     * @param owner the uid of the owner
+     * @return the lotteries whose owner matches
      */
     suspend fun listByOwner(ownerReference: DocumentReference): List<Lottery> {
         val snapshot = lotteries
@@ -296,12 +298,15 @@ class LotteryRepository {
     suspend fun join(lotteryId: String, entrantId: String): Boolean {
         val lottery = getLottery(lotteryId) ?: return false
 
-        if (!lottery.isRegistrationOpen()) {
+        if (!lottery.isRegistrationOpen()){
             return false
         }
 
-        if(lottery.lotteryCap > 0 && listEntries(lotteryId).size.toLong() >= lottery.lotteryCap){
-            return false
+        if(lottery.lotteryCap > 0){
+            val currentEntries = listEntries(lotteryId)
+            if (currentEntries.size >= lottery.lotteryCap){
+                return false
+            }
         }
 
         if (hasJoined(lotteryId, entrantId)) {
@@ -310,7 +315,8 @@ class LotteryRepository {
 
         val entry = LotteryEntry(
             id = entrantId,
-            entrantId = entrantId
+            entrantId = entrantId,
+            result = EntryResult.PENDING
         )
 
         entries(lotteryId)
@@ -370,8 +376,8 @@ class LotteryRepository {
         }
     }
 /**
-    suspend fun openParticipant(ownerId: String?): List<Lottery>{
-        val snapshot= lotteries.whereArrayContains(ownerList, ownerId).get.await()
+    suspend fun openParticipant(owner: String?): List<Lottery>{
+        val snapshot= lotteries.whereArrayContains(ownerList, owner).get.await()
         return snapshot.documents.mapNotNull { doc ->
             doc.toObject(Lottery::class.java)?.also {it.id = doc.id}
         }

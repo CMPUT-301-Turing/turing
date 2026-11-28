@@ -17,7 +17,7 @@ class LotteryModelTest {
     private val fixed = Timestamp(1_000L, 123)
     private val later = Timestamp(2_000L,  456)
 
-    private fun subject() = Lottery(registrationStart = fixed, registrationEnd = later, status = "open", campsiteID = listOf("test-1"), capOn = false)
+    private fun subject() = Lottery(registrationStart = fixed, registrationEnd = later, status = "active", campsiteID = listOf("test-1"), capOn = false)
 
     /** Verifies empty configuration, closed status, and no waitlist limit, with registration closed when dates are absent. */
     @Test fun defaultsAreClosedUnlimitedAndUndated() {
@@ -32,7 +32,7 @@ class LotteryModelTest {
         assertNull(lottery.bookingEnd)
         assertEquals(0, lottery.winnerCount)
         assertEquals(0, lottery.lotteryCap) // 0 means no limit
-        assertEquals("closed", lottery.status)
+        assertEquals("Closed", lottery.status)
         assertFalse(lottery.isRegistrationOpen(fixed))
     }
 
@@ -71,7 +71,7 @@ class LotteryModelTest {
 
     /** Verifies that DRAWN and CLOSED statuses reject the start, middle, and end of the registration window. */
     @Test fun allNonOpenStatusesCloseEntireRegistrationWindow() {
-        for (status in listOf("drawn", "closed")) {
+        for (status in listOf("drawn", "Closed")) {
             for (time in listOf(fixed, Timestamp(1_500L, 0), later)) {
                 assertFalse("$status at $time", subject().copy(status = status).isRegistrationOpen(time))
             }
@@ -99,7 +99,7 @@ class LotteryModelTest {
         val lottery = subject()
         lottery.status = "closed"
         assertFalse(lottery.isRegistrationOpen(fixed))
-        lottery.status = "open"
+        lottery.status = "active"
         assertTrue(lottery.isRegistrationOpen(fixed))
         lottery.registrationStart = later
         assertFalse(lottery.isRegistrationOpen(fixed))
@@ -150,7 +150,7 @@ class LotteryModelTest {
             id = "lottery1",
             registrationStart = start,
             registrationEnd = end,
-            status = "open"
+            status = "active"
         )
     }
 
