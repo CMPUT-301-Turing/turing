@@ -112,7 +112,7 @@ fun EntrantHomeScreen(
         var matchesDate = true
         if (filterDate != null) {
             matchesDate = lottery.any { campsiteLottery ->
-                val isSameCampsite = campsiteLottery.campsiteID == campsite.id
+                val isSameCampsite = campsite.id in campsiteLottery.campsiteID
                 val startTimestamp = campsiteLottery.bookingStart
                 val endTimestamp = campsiteLottery.bookingEnd
                 isSameCampsite &&
