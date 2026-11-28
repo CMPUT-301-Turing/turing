@@ -8,6 +8,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import com.turing.campsite.data.model.Notification
+import com.turing.campsite.data.model.NotificationType
 import com.turing.campsite.data.model.UserRole
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.navigation
@@ -285,14 +287,30 @@ fun NavGraphBuilder.ownerGraph(
 
         roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_NOTIFICATION) {
             val notificationViewModel: NotificationViewModel = viewModel()
+            val lotteryViewModel: LotteryViewModel = viewModel()
             val ownerId = LocalCurrentUid.current
             LaunchedEffect(ownerId) {
                 if (ownerId.isNotBlank()) {
                     notificationViewModel.loadSentBy(ownerId)
+                    lotteryViewModel.loadForOwner(ownerId)
                 }
             }
             OwnerNotificationScreen(
                 notifications = notificationViewModel.notifications,
+                lotteries = lotteryViewModel.ownerLot,
+                waitlistSize = lotteryViewModel.entries.size,
+                onLotterySelected = { lottery -> lotteryViewModel.select(lottery.id, ownerId) },
+                onSend = { lottery, message ->
+                    notificationViewModel.sendToMany(
+                        lotteryViewModel.entries.map { it.entrantId },
+                        Notification(
+                            fromUserId = ownerId,
+                            type = NotificationType.OWNER_MESSAGE,
+                            title = lottery.name,
+                            body = message
+                        )
+                    )
+                },
                 onBackClick = {
                     navController.popBackStack()
                 }

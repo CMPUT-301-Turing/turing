@@ -87,6 +87,7 @@ class NotificationViewModel(
             val receivers = userIds.filter { wantsNotifications(it) }
             if (receivers.isNotEmpty()) {
                 repository.sendToMany(receivers, notification)
+                notifications = repository.listSentBy(notification.fromUserId)
             }
         }
     }
