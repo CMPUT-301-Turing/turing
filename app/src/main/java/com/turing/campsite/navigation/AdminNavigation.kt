@@ -16,6 +16,8 @@ import androidx.navigation.navigation
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import com.turing.campsite.ui.viewmodel.UserViewModel
 
+import android.net.Uri
+import com.turing.campsite.ui.screens.admin.AdminCampsiteDetailsScreen
 import com.turing.campsite.ui.screens.admin.AdminHomeScreen
 import com.turing.campsite.ui.screens.admin.AdminProfileScreen
 import com.turing.campsite.ui.screens.admin.AdminBrowseProfilesScreen
@@ -121,7 +123,30 @@ fun NavGraphBuilder.adminGraph(
                 isLoading = campsiteViewModel.isLoading,
                 onDeleteCampsite = { campsiteId ->
                     campsiteViewModel.delete(campsiteId)
+                },
+                onCampsiteClick = { campsiteId ->
+                    navController.navigate("${Routes.ADMIN_CAMPSITE_DETAILS}/${Uri.encode(campsiteId)}")
                 }
+            )
+        }
+
+        roleComposable(
+            requiredRole = UserRole.ADMIN,
+            navController = navController,
+            route = "${Routes.ADMIN_CAMPSITE_DETAILS}/{campsiteId}"
+        ) { backStackEntry ->
+            val campsiteId = backStackEntry.arguments?.getString("campsiteId").orEmpty()
+            val parent = remember(backStackEntry) { navController.getBackStackEntry(Routes.ADMIN_GRAPH) }
+            val campsiteViewModel: CampsiteViewModel = viewModel(parent)
+            LaunchedEffect(campsiteId) { campsiteViewModel.select(campsiteId) }
+            val campsite = campsiteViewModel.selectedCampsite?.takeIf { it.id == campsiteId }
+            AdminCampsiteDetailsScreen(
+                campsite = campsite,
+                reviews = if (campsite == null) emptyList() else campsiteViewModel.reviews,
+                isLoading = campsiteViewModel.isLoading,
+                errorMessage = campsiteViewModel.errorMessage,
+                onBackClick = { navController.popBackStack() },
+                onRetry = { campsiteViewModel.select(campsiteId) }
             )
         }
 

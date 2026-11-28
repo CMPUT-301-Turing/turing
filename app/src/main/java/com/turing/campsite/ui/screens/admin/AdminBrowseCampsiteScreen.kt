@@ -76,7 +76,8 @@ fun AdminBrowseCampsiteScreen(
     onBackClick: () -> Unit,
     campsites: List<Campsite>,
     isLoading: Boolean,
-    onDeleteCampsite: ((String) -> Unit)? = null
+    onDeleteCampsite: ((String) -> Unit)? = null,
+    onCampsiteClick: ((String) -> Unit)? = null
 ) {
     // Search query state
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -223,6 +224,7 @@ fun AdminBrowseCampsiteScreen(
                 ) { campsite ->
                     CampsiteCard(
                         campsite = campsite,
+                        onClick = onCampsiteClick?.let { open -> { open(campsite.id) } },
                         showDeleteButton = true,
                         onDeleteClick = if (onDeleteCampsite != null) {
                             { campsitePendingDeletion = campsite }

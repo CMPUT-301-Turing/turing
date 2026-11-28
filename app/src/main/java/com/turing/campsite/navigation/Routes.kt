@@ -22,6 +22,7 @@ object Routes {
     const val ADMIN_HOME = "AdminHome"
     const val ADMIN_PROFILE = "AdminProfile"
     const val ADMIN_BROWSE_PROFILE = "AdminBrowseProfile"
+    const val ADMIN_CAMPSITE_DETAILS = "AdminCampsiteDetails"
     const val ADMIN_BROWSE_CAMPSITE = "AdminBrowseCampsite"
     const val ADMIN_MESSAGE_LOG = "AdminMessageLog"
     const val ADMIN_BROWSE_IMAGE = "AdminBrowseImage"
