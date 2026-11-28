@@ -123,6 +123,8 @@ fun NavGraphBuilder.sharedGraph(
             // isLoading is also true while the profile loads, only show saving once it has loaded
             isSaving = userViewModel.isLoading && user != null,
             errorMessage = userViewModel.errorMessage,
+            profileImage = user?.profileImage ?: "",
+            onPhotoChange = { image -> userViewModel.setProfileImage(uid, image) },
             onSaveClick = { name, email, phone ->
                 userViewModel.updateProfile(uid, name, email, phone, onSaved = {
                     navController.popBackStack()
