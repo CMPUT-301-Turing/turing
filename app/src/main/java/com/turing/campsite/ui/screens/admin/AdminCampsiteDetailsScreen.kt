@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.model.Review
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.ui.components.CampsiteCover
 import com.turing.campsite.ui.components.CampsiteInformationCard
@@ -26,6 +27,7 @@ import com.turing.campsite.ui.components.CampsiteReviewsSection
 @Composable
 fun AdminCampsiteDetailsScreen(
     campsite: Campsite?,
+    reviews: List<Review>,
     isLoading: Boolean,
     errorMessage: String?,
     onBackClick: () -> Unit,
@@ -63,7 +65,8 @@ fun AdminCampsiteDetailsScreen(
                     CampsiteLocationCard(campsite.location)
                     CampsiteReviewsSection(
                         rating = "%.2f".format(campsite.ratingAverage),
-                        reviewCount = campsite.ratingCount
+                        reviewCount = campsite.ratingCount,
+                        reviews = reviews
                     )
                     CampsitePoliciesCard(
                         rulesText = campsite.rulesText,
