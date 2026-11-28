@@ -3,7 +3,11 @@ package com.turing.campsite.ui.viewmodel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.turing.campsite.data.model.EntryResult
+import com.turing.campsite.data.model.Lottery
+import com.turing.campsite.data.model.LotteryEntry
 import com.turing.campsite.data.model.Notification
+import com.turing.campsite.data.model.NotificationType
 import com.turing.campsite.data.repository.NotificationRepository
 import com.turing.campsite.data.repository.UserRepository
 
@@ -116,5 +120,32 @@ class NotificationViewModel(
                 if (it.id == notificationId) it.copy(read = true) else it
             }
         }
+    }
+
+    /**
+     * Tells everyone on a drawn lottery whether they won or lost.
+     *
+     * @param lottery the lottery that was drawn
+     * @param entries the waitlist after the draw
+     */
+    fun notifyResults(lottery: Lottery, entries: List<LotteryEntry>) {
+        val winners = entries.filter { it.result == EntryResult.WON }.map { it.entrantId }
+        val losers = entries.filter { it.result == EntryResult.LOST }.map { it.entrantId }
+        sendToMany(
+            winners,
+            Notification(
+                type = NotificationType.LOTTERY_WON,
+                title = "You won ${lottery.name}",
+                body = "You were picked in the lottery. You can now book your campsite."
+            )
+        )
+        sendToMany(
+            losers,
+            Notification(
+                type = NotificationType.LOTTERY_LOST,
+                title = "${lottery.name} results",
+                body = "You were not picked this time."
+            )
+        )
     }
 }
