@@ -1,5 +1,5 @@
-/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-27.
- * Scope: Bound lottery creation to five distinct campsite IDs, matching Firestore validation.
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
+ * Scope: Bound lottery creation to five campsites; load entrant membership for join/leave actions.
  */
 package com.turing.campsite.ui.viewmodel
 
@@ -69,15 +69,22 @@ class LotteryViewModel(
         }
     }
 
-    fun selectWithCampID(campsiteId: String) {
+    /** Load the linked lottery and, for entrant screens, the user's waitlist membership. */
+    fun selectWithCampID(campsiteId: String, entrantId: String? = null) {
+        selectedLottery = null
+        entries = emptyList()
+        hasJoined = false
         launchCall {
             val lottery = repository.findLot(campsiteId)
-            selectedLottery = lottery
             if (lottery == null) {
                 errorMessage = "Lottery not found"
-            } else {
-                val lotteryId = lottery.id
+                return@launchCall
             }
+            if (entrantId != null) {
+                entries = repository.listEntries(lottery.id)
+                hasJoined = entries.any { it.entrantId == entrantId }
+            }
+            selectedLottery = lottery
         }
     }
 

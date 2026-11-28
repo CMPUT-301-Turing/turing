@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
+ * Scope: Entrant lottery membership, join/leave actions and operation feedback (#23).
+ */
 /*
  * AI Assistance Disclosure
  *
@@ -100,8 +103,8 @@ fun EntrantCampsiteDetailsScreen(
         campsiteViewModel.select(campsiteId)
     }
 
-    LaunchedEffect(campsiteId) {
-        lotteryViewModel.selectWithCampID(campsiteId)
+    LaunchedEffect(campsiteId, currentEntrantId) {
+        lotteryViewModel.selectWithCampID(campsiteId, currentEntrantId)
     }
 
 
@@ -248,18 +251,21 @@ fun EntrantCampsiteDetailsScreen(
 
             EntrantLotterySection(
                 onEnterLotteryClick = {
-
-                    // connected
-                    lotteryViewModel.join(
-                        lotteryId = campsiteId,
-                        entrantId = currentEntrantId
-                    )
-
-                    // Then navigate or show success
-                    onEnterLotteryClick()
+                    currentLot?.let { lottery ->
+                        lotteryViewModel.join(lottery.id, currentEntrantId)
+                        onEnterLotteryClick()
+                    }
+                },
+                onLeaveLotteryClick = {
+                    currentLot?.let { lottery ->
+                        lotteryViewModel.leave(lottery.id, currentEntrantId)
+                    }
                 },
                 selected = campsite,
-                selectedlot = currentLot
+                selectedlot = currentLot,
+                hasJoined = lotteryViewModel.hasJoined,
+                isLoading = lotteryViewModel.isLoading,
+                errorMessage = lotteryViewModel.errorMessage
             )
         }
     }
@@ -590,8 +596,12 @@ private fun CampsiteReviewsSection(
 @Composable
 private fun EntrantLotterySection(
     onEnterLotteryClick: () -> Unit,
+    onLeaveLotteryClick: () -> Unit,
     selected: Campsite?,
-    selectedlot: Lottery?
+    selectedlot: Lottery?,
+    hasJoined: Boolean,
+    isLoading: Boolean,
+    errorMessage: String?
 ) {
 
     Column(
@@ -613,7 +623,7 @@ private fun EntrantLotterySection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (selected!!.statusLabel == "Active"){
+                if (selected?.statusLabel == "Active"){
                     Text(
                         text = "•  Lottery open",
                         fontSize = 13.sp,
@@ -662,13 +672,20 @@ private fun EntrantLotterySection(
             }
 
             Text(
-                text = "Enter for a chance to book your woodland stay.",
+                text = if (hasJoined) "You are on this lottery's waiting list."
+                    else "Enter for a chance to book your woodland stay.",
                 fontSize = 12.sp,
                 color = SecondaryText
             )
 
+            errorMessage?.let { message ->
+                Text(text = message, color = MaterialTheme.colorScheme.error)
+            }
+
             Button(
-                onClick = onEnterLotteryClick,
+                onClick = if (hasJoined) onLeaveLotteryClick else onEnterLotteryClick,
+                enabled = !isLoading && selectedlot != null &&
+                    (hasJoined || selectedlot.isRegistrationOpen()),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -678,7 +695,11 @@ private fun EntrantLotterySection(
                 )
             ) {
                 Text(
-                    text = "Enter lottery",
+                    text = when {
+                        isLoading -> "Please wait..."
+                        hasJoined -> "Leave lottery"
+                        else -> "Enter lottery"
+                    },
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )

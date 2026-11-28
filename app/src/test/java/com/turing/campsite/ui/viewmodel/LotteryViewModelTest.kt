@@ -1,5 +1,5 @@
-/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
- * Scope: Campsite cascade integration and required ownerId compatibility updates.
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
+ * Scope: Existing leave test covers campsite-based membership loading and preserving other entrants.
  */
 package com.turing.campsite.ui.viewmodel
 
@@ -182,14 +182,17 @@ class LotteryViewModelTest {
 
     @Test
     fun leave_entrantOnWaitlist_removedFromEntries() = runBlocking<Unit> {
-        doReturn(lottery).`when`(repository).getLottery("l1")
-        doReturn(listOf(entry)).`when`(repository).listEntries("l1")
-        viewModel.select("l1", "u1")
+        val otherEntry = entry.copy(id = "u2", entrantId = "u2")
+        doReturn(lottery).`when`(repository).findLot("campsite-1")
+        doReturn(listOf(entry, otherEntry)).`when`(repository).listEntries("l1")
+        viewModel.selectWithCampID("campsite-1", "u1")
+        assertTrue(viewModel.hasJoined)
 
         viewModel.leave("l1", "u1")
 
         verify(repository).leave("l1", "u1")
         assertFalse(viewModel.hasJoined)
-        assertTrue(viewModel.entries.isEmpty()) // u1 was the only entry
+        assertEquals(listOf(otherEntry), viewModel.entries)
+        assertNull(viewModel.errorMessage)
     }
 }
