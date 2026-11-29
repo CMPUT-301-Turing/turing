@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import org.junit.Assert.assertTrue
 
 
@@ -23,7 +24,8 @@ class OwnerEditCampsiteScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-
+    private val dummyCampsiteId = "test_campsite_123"
+    private val realViewModel = CampsiteViewModel()
 
     /**
      * Tests back button
@@ -40,8 +42,9 @@ class OwnerEditCampsiteScreenTest {
 
             OwnerEditCampsiteScreen(
 
-                onBackClick = { backClicked = true }
-
+                onBackClick = { backClicked = true },
+                campsiteId = dummyCampsiteId,
+                campsiteViewModel = realViewModel
             )
         }
 
@@ -67,8 +70,8 @@ class OwnerEditCampsiteScreenTest {
 
             OwnerEditCampsiteScreen(
                 onBackClick = {},
-                onUpdateClick = { updateClicked = true }
-
+                campsiteId = dummyCampsiteId,
+                campsiteViewModel = realViewModel,
             )
 
         }
@@ -95,7 +98,9 @@ class OwnerEditCampsiteScreenTest {
         composeTestRule.setContent {
 
             OwnerEditCampsiteScreen(
-                onBackClick = { cancelClicked = true }
+                onBackClick = { cancelClicked = true },
+                campsiteId = dummyCampsiteId,
+                campsiteViewModel = realViewModel
             )
         }
 

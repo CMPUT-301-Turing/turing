@@ -20,15 +20,12 @@ fun OwnerEditCampsiteScreen(
     campsiteViewModel: CampsiteViewModel,
     onBackClick: () -> Unit
 ) {
-    // 👇 1. Tell the ViewModel to fetch this specific campsite
     LaunchedEffect(campsiteId) {
         campsiteViewModel.select(campsiteId)
     }
 
-    // 👇 2. Use selectedCampsite instead of searching the list
     val currentCampsite = campsiteViewModel.selectedCampsite
 
-    // 3. Map to Form Data (Only if data is loaded)
     val initialFormData = remember(currentCampsite) {
         currentCampsite?.let { campsite ->
             CampsiteFormData(
@@ -47,13 +44,11 @@ fun OwnerEditCampsiteScreen(
         }
     }
 
-    // 4. If data is still loading, show a spinner. Otherwise, show the form.
     if (initialFormData == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
     } else {
-        // key() forces the form to rebuild exactly once when data arrives
         key(currentCampsite?.id) {
             CampsiteForm(
                 mode = CampsiteFormMode.EDIT,
@@ -63,7 +58,6 @@ fun OwnerEditCampsiteScreen(
                     onBackClick()
                 },
                 onPrimaryAction = { updatedFormData ->
-                    // Since initialFormData is not null, currentCampsite is definitely not null
                     if (!campsiteViewModel.isLoading) {
 
                         val updatedCampsite = currentCampsite!!.copy(
@@ -78,8 +72,6 @@ fun OwnerEditCampsiteScreen(
                             confirmationRequired = updatedFormData.confirmationRequired,
                             active = updatedFormData.isActive
                         )
-
-                        // 👇 5. Save and go back
                         campsiteViewModel.update(updatedCampsite) {
                             onBackClick()
                         }

@@ -30,8 +30,8 @@ class OwnerCampsiteQRCodeScreenTest {
         composeTestRule.setContent {
             OwnerCampsiteQRCodeScreen(
                 onBackClick = { backClicked = true },
-                campsiteViewModel = realViewModel, // 👈 Pass the real ViewModel
-                campsiteId = dummyCampsiteId // 👈 Pass the dummy string
+                campsiteViewModel = realViewModel,
+                campsiteId = dummyCampsiteId
             )
         }
 
