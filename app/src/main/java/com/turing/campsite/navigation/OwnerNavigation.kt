@@ -144,7 +144,8 @@ fun NavGraphBuilder.ownerGraph(
                     navController.navigate(Routes.OWNER_EDIT_CAMPSITE)
                 },
                 onQRCodeClick = {
-                    navController.navigate(Routes.OWNER_CAMPSITE_QR_CODE)
+                    // Append the campsiteId to the route
+                    navController.navigate("${Routes.OWNER_CAMPSITE_QR_CODE}/$campsiteId")
                 },
                 onEditLotteryClick = {
                     navController.navigate(Routes.OWNER_EDIT_LOTTERY)
@@ -274,9 +275,17 @@ fun NavGraphBuilder.ownerGraph(
         roleComposable(
             requiredRole = UserRole.OWNER,
             navController = navController,
-            route = Routes.OWNER_CAMPSITE_QR_CODE
-        ) {
+            route = "${Routes.OWNER_CAMPSITE_QR_CODE}/{campsiteId}"
+        ) { backStackEntry ->
+            val campsiteId = backStackEntry.arguments?.getString("campsiteId").orEmpty()
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry("ownerGraph")
+            }
+            val shared: CampsiteViewModel = viewModel(parent)
+
             OwnerCampsiteQRCodeScreen(
+                campsiteViewModel = shared, // 4. Pass the ViewModel
+                campsiteId = campsiteId,    // 5. Pass the ID
                 onBackClick = {
                     navController.popBackStack()
                 }
