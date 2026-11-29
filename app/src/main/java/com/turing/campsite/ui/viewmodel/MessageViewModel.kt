@@ -1,23 +1,50 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-29.
+ * Scope: Opening and replying to a reservation chat (US 01.14.01, US 02.12.01).
+ * References: https://firebase.google.com/docs/firestore/security/rules-query
+ */
 package com.turing.campsite.ui.viewmodel
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.turing.campsite.data.model.Message
+import com.turing.campsite.data.model.Reservation
+import com.turing.campsite.data.repository.CampsiteRepository
 import com.turing.campsite.data.repository.MessageRepository
+import com.turing.campsite.data.repository.ReservationRepository
+import com.turing.campsite.data.repository.UserRepository
 
 /**
- * Holds chat messages for the owner message screen and the admin message log.
+ * Holds chat messages for the reservation chat and the admin message log.
  *
  * Screens call one of the load functions and read messages.
  *
  * @property messages the list being shown
+ * @property reservation the reservation the open chat is about, or null
+ * @property otherUserId the uid of the other person in the open chat
+ * @property otherUserName the name of the other person in the open chat
+ * @property campsiteName the name of the reserved campsite
  */
 class MessageViewModel(
-    private val repository: MessageRepository = MessageRepository()
+    private val repository: MessageRepository = MessageRepository(),
+    private val reservationRepository: ReservationRepository = ReservationRepository(),
+    private val userRepository: UserRepository = UserRepository(),
+    private val campsiteRepository: CampsiteRepository = CampsiteRepository()
 ) : BaseViewModel() {
 
     var messages by mutableStateOf<List<Message>>(emptyList())
+        private set
+
+    var reservation by mutableStateOf<Reservation?>(null)
+        private set
+
+    var otherUserId by mutableStateOf("")
+        private set
+
+    var otherUserName by mutableStateOf("")
+        private set
+
+    var campsiteName by mutableStateOf("")
         private set
 
     /**
@@ -29,6 +56,51 @@ class MessageViewModel(
         launchCall {
             messages = repository.listForReservation(reservationId)
         }
+    }
+
+    /**
+     * Opens the chat about one reservation for the entrant or the owner.
+     *
+     * The other person is whoever on the reservation is not uid.
+     *
+     * @param reservationId the Firestore document id of the reservation
+     * @param uid the uid of the signed in user
+     */
+    fun openChat(reservationId: String, uid: String) {
+        launchCall {
+            val found = reservationRepository.get(reservationId) ?: return@launchCall
+            reservation = found
+            otherUserId = if (uid == found.entrantId) found.ownerId else found.entrantId
+            otherUserName = userRepository.get(otherUserId)?.name.orEmpty()
+            campsiteName = campsiteRepository.get(found.campsiteId)?.name.orEmpty()
+
+            // Sent and received come back separately, and a message to
+            // yourself would be in both
+            val sent = repository.listSent(reservationId, uid)
+            val received = repository.listReceived(reservationId, uid)
+            messages = (sent + received).distinctBy { it.id }.sortedBy { it.createdAt }
+        }
+    }
+
+    /**
+     * Sends a message to the other person in the open chat.
+     *
+     * Does nothing if no chat is open.
+     *
+     * @param fromUserId the uid of the signed in user
+     * @param body the message text
+     */
+    fun reply(fromUserId: String, body: String) {
+        val found = reservation ?: return
+        if (otherUserId.isBlank() || body.isBlank()) return
+        send(
+            Message(
+                reservationId = found.id,
+                fromUserId = fromUserId,
+                toUserId = otherUserId,
+                body = body
+            )
+        )
     }
 
     /**

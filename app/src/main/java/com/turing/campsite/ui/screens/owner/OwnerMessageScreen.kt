@@ -23,9 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,7 +44,6 @@ import com.turing.campsite.data.model.Message
 
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 private val PageBackground = Color(0xFFF6F4ED)
@@ -54,59 +51,38 @@ private val ChipBackground = Color(0xFFE8EFE3)
 private val CardBorder = Color(0xFFDFE2D8)
 private val SecondaryText = Color(0xFF7A8079)
 
-private val sampleMessages = listOf(
-    Message(
-        id = "message-1",
-        body = "Hi! We're looking forward to our stay on 23 Oct. Would arriving around 3 PM work?",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 3600000)),
-        fromUserId = "entrant-id"
-    ),
-    Message(
-        id = "message-2",
-        body = "Hi Amelia! 3 PM is perfect. Arrival is between 2 PM and 6 PM. Just message me when you're close.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 3000000)),
-        fromUserId = "owner-id"
-    ),
-    Message(
-        id = "message-3",
-        body = "Lovely, thank you! We'll have our dog with us. Is that okay?",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 2400000)),
-        fromUserId = "entrant-id"
-    ),
-    Message(
-        id = "message-4",
-        body = "Of course! Please keep your dog on a lead. Looking forward to welcoming you on the 23rd.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 1800000)),
-        fromUserId = "owner-id"
-    ),
-    Message(
-        id = "message-5",
-        body = "Will do. See you on the 23rd!",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 1200000)),
-        fromUserId = "entrant-id"
-    )
-)
-
 private fun formatTime(timestamp: Timestamp?): String {
     if (timestamp == null) return ""
     val date = timestamp.toDate()
     return SimpleDateFormat("h:mm a", Locale.getDefault()).format(date)
 }
 
+private fun formatDay(timestamp: Timestamp?): String {
+    if (timestamp == null) return ""
+    return SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(timestamp.toDate())
+}
+
+/**
+ * Chat between an entrant and a campsite owner about one reservation.
+ *
+ * Used by both roles: messages from currentUserId are on the right.
+ *
+ * @param otherUserName the name shown at the top
+ * @param campsiteName the reserved campsite, shown under the name
+ * @param reservationDates the dates of the stay, shown under the name
+ * @param messages the chat, oldest first
+ * @param onSend called with the typed text when Send is pressed
+ */
 @Composable
 fun OwnerMessageScreen(
     onBackClick: () -> Unit,
-    currentUserId: String = "owner-id",
-    entrantName: String = "Amelia Clarke",
-    campsiteName: String = "Riverbend Glade",
-    reservationDates: String = "23–25 Oct 2026"
+    currentUserId: String = "",
+    otherUserName: String = "",
+    campsiteName: String = "",
+    reservationDates: String = "",
+    messages: List<Message> = emptyList(),
+    onSend: (String) -> Unit = {}
 ) {
-    val messages = remember {
-        mutableStateListOf<Message>().apply {
-            addAll(sampleMessages)
-        }
-    }
-
     var messageInput by rememberSaveable {
         mutableStateOf("")
     }
@@ -120,20 +96,11 @@ fun OwnerMessageScreen(
         }
     }
 
-    // Add an outgoing message to the local conversation.
     fun sendMessage() {
         val text = messageInput.trim()
 
         if (text.isNotEmpty()) {
-            messages.add(
-                Message(
-                    id = "local-${messages.size}",
-                    body = text,
-                    createdAt = Timestamp.now(),
-                    fromUserId = currentUserId
-                )
-            )
-
+            onSend(text)
             messageInput = ""
         }
     }
@@ -169,7 +136,7 @@ fun OwnerMessageScreen(
             Spacer(modifier = Modifier.width(8.dp))
 
             Text(
-                text = entrantName,
+                text = otherUserName,
                 fontSize = 23.sp,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
@@ -177,7 +144,11 @@ fun OwnerMessageScreen(
         }
 
         // Reservation information
-        Surface(
+        val regarding = listOf(campsiteName, reservationDates)
+            .filter { it.isNotBlank() }
+            .joinToString(" • ")
+
+        if (regarding.isNotEmpty()) Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp),
@@ -200,7 +171,7 @@ fun OwnerMessageScreen(
                 )
 
                 Text(
-                    text = "Regarding: $campsiteName • $reservationDates",
+                    text = "Regarding: $regarding",
                     fontSize = 12.sp,
                     color = PrimaryColor
                 )
@@ -209,8 +180,10 @@ fun OwnerMessageScreen(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        // Date separator
-        Row(
+        // Date separator, the day the chat started
+        val firstDay = formatDay(messages.firstOrNull()?.createdAt)
+
+        if (firstDay.isNotEmpty()) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp),
@@ -223,7 +196,7 @@ fun OwnerMessageScreen(
             )
 
             Text(
-                text = "20 Oct 2026",
+                text = firstDay,
                 fontSize = 11.sp,
                 color = SecondaryText
             )
