@@ -137,25 +137,51 @@ class CampsiteRepository {
         }
     }
 
-    /**
-     * Adds a review to a campsite and recalculates its rating.
-     *
-     * After the review is saved, every review for the campsite is read back
-     * and the campsite's ratingAverage and ratingCount are updated.
-     *
-     * @param campsiteId the Firestore document id of the campsite
-     * @param review the review to add; its id is filled in by the repository
-     */
+    /** Save the review and its aggregate contribution together. */
     suspend fun addReview(campsiteId: String, review: Review) {
-        val reviews = campsites.document(campsiteId).collection("reviews")
-        val doc = reviews.document()
-        review.id = doc.id
-        doc.set(review).await()
+        require(review.rating in 1..5) { "Rating must be between 1 and 5" }
+        val campsite = campsites.document(campsiteId)
+        val ref = campsite.collection("reviews").document()
+        review.id = ref.id
+        FirebaseFirestore.getInstance().runTransaction { tx ->
+            val site = tx.get(campsite)
+            check(site.exists()) { "Campsite not found" }
+            check(!site.contains("deletion") && !site.contains("reviewCleanupUserId")) {
+                "Campsite or review cleanup is in progress; try again later"
+            }
+            val count = site.getLong("ratingCount") ?: 0L
+            val average = site.getDouble("ratingAverage") ?: 0.0
+            tx.set(ref, review)
+            tx.update(campsite, mapOf(
+                "ratingAverage" to (average * count + review.rating) / (count + 1),
+                "ratingCount" to count + 1,
+                "ratingReviewId" to ref.id
+            ))
+        }.await()
+    }
 
-        val all = listReviews(campsiteId)
-        val average = all.map { it.rating }.average()
-        campsites.document(campsiteId)
-            .update("ratingAverage", average, "ratingCount", all.size)
-            .await()
+    /** Remove a complete review and its aggregate contribution in one transaction. */
+    suspend fun deleteReview(campsiteId: String, reviewId: String) {
+        val campsite = campsites.document(campsiteId)
+        val ref = campsite.collection("reviews").document(reviewId)
+        FirebaseFirestore.getInstance().runTransaction { tx ->
+            val site = tx.get(campsite)
+            val review = tx.get(ref)
+            if (!review.exists()) return@runTransaction
+            check(site.exists()) { "Campsite not found" }
+            check(!site.contains("deletion") && !site.contains("reviewCleanupUserId")) {
+                "Campsite or review cleanup is in progress; try again later"
+            }
+            val count = site.getLong("ratingCount") ?: 0L
+            check(count > 0) { "Campsite rating count is inconsistent" }
+            val average = site.getDouble("ratingAverage") ?: 0.0
+            val rating = requireNotNull(review.getLong("rating")) { "Review rating is missing" }
+            tx.delete(ref)
+            tx.update(campsite, mapOf(
+                "ratingAverage" to if (count == 1L) 0.0 else (average * count - rating) / (count - 1),
+                "ratingCount" to count - 1,
+                "ratingReviewId" to reviewId
+            ))
+        }.await()
     }
 }

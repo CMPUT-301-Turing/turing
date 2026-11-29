@@ -1,5 +1,5 @@
 /* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
- * Scope: Read-only admin details using shared campsite presentation; no moderation actions.
+ * Scope: Admin details and confirmed removal of entire reviews and ratings (#109, #110).
  */
 package com.turing.campsite.ui.screens.admin
 
@@ -10,7 +10,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,8 +32,10 @@ fun AdminCampsiteDetailsScreen(
     isLoading: Boolean,
     errorMessage: String?,
     onBackClick: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onRemoveReview: (String) -> Unit
 ) {
+    var pendingReviewId by rememberSaveable(campsite?.id) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(Color(0xFFF6F4ED))) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBackClick) {
@@ -66,7 +69,9 @@ fun AdminCampsiteDetailsScreen(
                     CampsiteReviewsSection(
                         rating = "%.2f".format(campsite.ratingAverage),
                         reviewCount = campsite.ratingCount,
-                        reviews = reviews
+                        reviews = reviews,
+                        onRemoveReview = { pendingReviewId = it.id },
+                        isRemoving = isLoading
                     )
                     CampsitePoliciesCard(
                         rulesText = campsite.rulesText,
@@ -77,4 +82,19 @@ fun AdminCampsiteDetailsScreen(
             }
         }
     }
+    pendingReviewId?.let { reviewId ->
+        AlertDialog(
+            onDismissRequest = { pendingReviewId = null },
+            title = { Text("Remove review and rating?") },
+            text = { Text("The entire review, including its rating and comment, will be permanently removed. The campsite's rating will be updated.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingReviewId = null
+                    onRemoveReview(reviewId)
+                }, enabled = !isLoading) { Text("Remove review") }
+            },
+            dismissButton = { TextButton(onClick = { pendingReviewId = null }) { Text("Cancel") } }
+        )
+    }
+
 }
