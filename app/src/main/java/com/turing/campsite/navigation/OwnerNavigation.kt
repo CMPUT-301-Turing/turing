@@ -165,7 +165,10 @@ fun NavGraphBuilder.ownerGraph(
         }
 
         roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_CAMPSITE_HISTORY) {
+            val reservationViewModel: ReservationViewModel = viewModel()
+
             OwnerCampsiteHistoryScreen(
+                reservationViewModel = reservationViewModel,
                 onBackClick = {
                     navController.popBackStack()
                 },
@@ -173,7 +176,7 @@ fun NavGraphBuilder.ownerGraph(
                     navController.navigate(Routes.OWNER_MESSAGE)
                 },
                 onRejectClick = { reservationId ->
-                    // TODO: Implement reservation rejection and refund.
+                    reservationViewModel.reject(reservationId)
                 }
             )
         }
