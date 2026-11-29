@@ -158,7 +158,6 @@ class OwnerCampsiteFullDetailScreenTest {
         // click the button
         composeTestRule.onNodeWithText("Lottery & Waitlist Details").performClick()
 
-
         // check if clicked
         assertTrue(lotteryClicked)
     }
