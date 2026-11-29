@@ -91,6 +91,15 @@ class LotteryViewModelTest {
     }
 
     @Test
+    fun loadForOwner_byUid_fillsOwnerList() = runBlocking<Unit> {
+        doReturn(listOf(lottery)).`when`(repository).listByOwner("owner1")
+
+        viewModel.loadForOwner("owner1")
+
+        assertEquals(listOf(lottery), viewModel.ownerLot)
+    }
+
+    @Test
     fun select_entrantOnWaitlist_hasJoinedTrue() = runBlocking<Unit> {
         doReturn(lottery).`when`(repository).getLottery("l1")
         doReturn(listOf(entry)).`when`(repository).listEntries("l1")
