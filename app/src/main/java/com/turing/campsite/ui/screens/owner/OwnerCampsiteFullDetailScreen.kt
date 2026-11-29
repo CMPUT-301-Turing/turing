@@ -212,7 +212,7 @@ fun OwnerCampsiteFullDetailScreen(
                         reviews = reviews
                     )
 
-                    CampsitePoliciesCard(campsite.rulesText)
+                    CampsitePoliciesCard(campsite.rulesText,campsite.rulesText)
 
                     CampsiteViewSection(
                         onLotteryClick = onLotteryClick,

@@ -128,11 +128,12 @@ class CampsiteViewModel(
      *
      * @param campsite the edited campsite; its id must already be set
      */
-    fun update(campsite: Campsite) {
+    fun update(campsite: Campsite, onSuccess: () -> Unit = {}) {
         launchCall {
             repository.update(campsite)
             campsites = campsites.map { if (it.id == campsite.id) campsite else it }
             if (selectedCampsite?.id == campsite.id) selectedCampsite = campsite
+            onSuccess()
         }
     }
 

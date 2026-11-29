@@ -38,7 +38,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
-
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
+import androidx.compose.ui.window.Dialog
+import androidx.compose.material.icons.filled.Check
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
@@ -430,29 +437,23 @@ private fun CampsiteBasicInfoSection(
 }
 
 /**
- * Location, map placeholder, and editable tags.
+ * Location, map and editable tags.
  */
 @Composable
 private fun CampsiteLocationSection(
     data: CampsiteFormData,
     onDataChange: (CampsiteFormData) -> Unit
 ) {
-    var tagInput by remember {
-        mutableStateOf("")
-    }
+    var tagInput by remember { mutableStateOf("") }
+
+    // 👇 Add state for the map dialog
+    var showMapPicker by remember { mutableStateOf(false) }
 
     fun addTag() {
         val newTag = tagInput.trim()
-
-        if (
-            newTag.isNotEmpty() &&
-            data.tags.none { it.equals(newTag, ignoreCase = true) }
-        ) {
-            onDataChange(
-                data.copy(tags = data.tags + newTag)
-            )
+        if (newTag.isNotEmpty() && data.tags.none { it.equals(newTag, ignoreCase = true) }) {
+            onDataChange(data.copy(tags = data.tags + newTag))
         }
-
         tagInput = ""
     }
 
@@ -466,9 +467,7 @@ private fun CampsiteLocationSection(
             }
         )
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = "Map Location",
                 fontSize = 11.sp,
@@ -494,17 +493,17 @@ private fun CampsiteLocationSection(
                         tint = PrimaryColor
                     )
 
+                    // Display the saved "Lat, Lng" string
                     Text(
-                        text = data.mapLocation.ifBlank {
-                            "No pin set"
-                        },
+                        text = data.mapLocation.ifBlank { "No pin set" },
                         modifier = Modifier.weight(1f),
                         fontSize = 11.sp,
                         color = SecondaryText
                     )
 
-                    // Map selection placeholder
+                    // 👇 Make the Surface clickable
                     Surface(
+                        onClick = { showMapPicker = true },
                         shape = RoundedCornerShape(6.dp),
                         color = ChipBackground
                     ) {
@@ -522,6 +521,7 @@ private fun CampsiteLocationSection(
             }
         }
 
+        // ... (Keep your existing Tags code here) ...
         CampsiteTextField(
             label = "Tags",
             value = tagInput,
@@ -590,9 +590,22 @@ private fun CampsiteLocationSection(
             fontSize = 10.sp,
             color = SecondaryText
         )
+
+        // 👇 Show the Dialog when state is true
+        if (showMapPicker) {
+            MapPickerDialog(
+                initialLocation = data.mapLocation,
+                onDismiss = { showMapPicker = false },
+                onLocationSelected = { lat, lng ->
+                    // Save as a single "Lat, Lng" string
+                    val locString = "$lat, $lng"
+                    onDataChange(data.copy(mapLocation = locString))
+                    showMapPicker = false
+                }
+            )
+        }
     }
 }
-
 /**
  * Campsite rules, cancellation policy, and confirmation setting.
  */
@@ -803,5 +816,88 @@ private fun CampsiteTextField(
                 unfocusedContainerColor = FieldBackground
             )
         )
+    }
+}
+@Composable
+fun MapPickerDialog(
+    initialLocation: String?,
+    onDismiss: () -> Unit,
+    onLocationSelected: (Double, Double) -> Unit
+) {
+    // Default to London if no location is set
+    val defaultLatLng = LatLng(51.5074, -0.1278)
+
+    // Try to parse the existing "lat, lng" string if it exists
+    val parsedLatLng = remember(initialLocation) {
+        try {
+            if (!initialLocation.isNullOrBlank()) {
+                val parts = initialLocation.split(",")
+                if (parts.size == 2) {
+                    LatLng(parts[0].trim().toDouble(), parts[1].trim().toDouble())
+                } else null
+            } else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    var selectedLatLng by remember { mutableStateOf(parsedLatLng) }
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(parsedLatLng ?: defaultLatLng, 12f)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(500.dp), // Make it large enough to pick easily
+            shape = RoundedCornerShape(12.dp),
+            color = CardBackground
+        ) {
+            Column {
+                // Header
+                Text(
+                    text = "Tap map to select location",
+                    modifier = Modifier.padding(16.dp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = PrimaryColor
+                )
+
+                // Google Map
+                GoogleMap(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    cameraPositionState = cameraPositionState,
+                    onMapClick = { latLng ->
+                        selectedLatLng = latLng
+                    }
+                ) {
+                    // Drop a pin where the user tapped
+                    selectedLatLng?.let { location ->
+                        Marker(state = MarkerState(position = location))
+                    }
+                }
+
+                // Actions
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel", color = SecondaryText)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            selectedLatLng?.let {
+                                onLocationSelected(it.latitude, it.longitude)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                    ) {
+                        Text("Confirm")
+                    }
+                }
+            }
+        }
     }
 }

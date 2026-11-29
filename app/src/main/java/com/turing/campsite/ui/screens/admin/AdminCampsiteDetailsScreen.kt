@@ -65,7 +65,7 @@ fun AdminCampsiteDetailsScreen(
                         tags = campsite.tags,
                         statusLabel = campsite.statusLabel
                     )
-                    CampsiteLocationCard(campsite.location)
+                    CampsiteLocationCard(campsite.location, campsite.mapLocation )
                     CampsiteReviewsSection(
                         rating = "%.2f".format(campsite.ratingAverage),
                         reviewCount = campsite.ratingCount,
