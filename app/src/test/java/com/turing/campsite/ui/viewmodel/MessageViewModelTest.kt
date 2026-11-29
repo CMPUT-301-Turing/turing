@@ -9,6 +9,7 @@ import com.turing.campsite.data.repository.ReservationRepository
 import com.turing.campsite.data.repository.UserRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -101,8 +102,8 @@ class MessageViewModelTest {
         question.createdAt = Timestamp(100, 0)
         answer.createdAt = Timestamp(200, 0)
         doReturn(reservation).`when`(reservationRepository).get("r1")
-        doReturn(listOf(question)).`when`(repository).listSent("r1", "u1")
-        doReturn(listOf(answer, question)).`when`(repository).listReceived("r1", "u1")
+        doReturn(flowOf(listOf(question))).`when`(repository).observeSent("r1", "u1")
+        doReturn(flowOf(listOf(answer, question))).`when`(repository).observeReceived("r1", "u1")
 
         viewModel.openChat("r1", "u1")
 
@@ -114,8 +115,8 @@ class MessageViewModelTest {
     fun reply_afterOpenChat_sentToOwner() = runBlocking<Unit> {
         doReturn(Reservation(id = "r1", entrantId = "u1", ownerId = "owner1"))
             .`when`(reservationRepository).get("r1")
-        doReturn(emptyList<Message>()).`when`(repository).listSent("r1", "u1")
-        doReturn(emptyList<Message>()).`when`(repository).listReceived("r1", "u1")
+        doReturn(flowOf(emptyList<Message>())).`when`(repository).observeSent("r1", "u1")
+        doReturn(flowOf(emptyList<Message>())).`when`(repository).observeReceived("r1", "u1")
         viewModel.openChat("r1", "u1")
 
         viewModel.reply("u1", "What time is check in?")
