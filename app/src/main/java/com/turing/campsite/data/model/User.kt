@@ -1,3 +1,8 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Profile photo add, change and remove (US 01.08.02).
+ * References: https://developer.android.com/training/data-storage/shared/photopicker
+ *             https://firebase.google.com/docs/firestore/quotas
+ */
 package com.turing.campsite.data.model
 
 import com.google.firebase.Timestamp
@@ -22,6 +27,7 @@ enum class UserRole { ENTRANT, OWNER, ADMIN }
  * @property phone the contact phone number, optional
  * @property roles the roles this user has, entrant and owner by default
  * @property notificationsEnabled whether the user wants to receive notifications
+ * @property profileImage the profile photo as a Base64 JPEG, or empty for no photo
  * @property createdAt when the user document was created
  */
 data class User(
@@ -31,6 +37,7 @@ data class User(
     var phone: String = "",
     var roles: List<UserRole> = listOf(UserRole.ENTRANT, UserRole.OWNER),
     var notificationsEnabled: Boolean = true,
+    var profileImage: String = "",
     var createdAt: Timestamp = Timestamp.now()
 ) {
     /**

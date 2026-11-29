@@ -1,3 +1,8 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Profile photo add, change and remove (US 01.08.02).
+ * References: https://developer.android.com/training/data-storage/shared/photopicker
+ *             https://firebase.google.com/docs/firestore/quotas
+ */
 /* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
  * Scope: Role-aware view switching using the signed-in profile and shared navigation guards.
  */
@@ -92,6 +97,16 @@ class UserRepository {
      */
     suspend fun setNotificationsEnabled(uid: String, enabled: Boolean) {
         users.document(uid).update("notificationsEnabled", enabled).await()
+    }
+
+    /**
+     * Saves or removes a user's profile photo.
+     *
+     * @param uid the uid of the user to update
+     * @param image the photo as a Base64 JPEG, or empty to remove it
+     */
+    suspend fun setProfileImage(uid: String, image: String) {
+        users.document(uid).update("profileImage", image).await()
     }
 
     /**
