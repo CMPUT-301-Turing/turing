@@ -67,6 +67,8 @@ dependencies {
     implementation("androidx.activity:activity-compose")
     implementation("androidx.core:core-ktx")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.zxing:core:3.5.2")
+
 
 
 

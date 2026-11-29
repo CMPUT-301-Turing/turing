@@ -1,14 +1,13 @@
-
 package com.turing.campsite.ui.screens.entrant
 
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,22 +33,46 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.barcode.common.Barcode
-import com.turing.campsite.PrimaryColor
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.turing.campsite.PrimaryColor
+
 private val PageBackground = Color(0xFFF6F4ED)
 private val SecondaryText = Color(0xFF7A8079)
-
 
 /**
  * Entrant QR code scanner screen.
  *
- * Currently displays a static scanner interface.
- * Camera access and QR detection will be implemented later.
- * Bottom navigation is managed by AppScaffold.
+ * Allows the user to scan a campsite's QR code to navigate directly to its details page.
  */
 @Composable
-fun EntrantQRCodeScreen() {
+fun EntrantQRCodeScreen(
+    // 1. Added callback parameter to communicate the scan result back to the NavGraph
+    onCampsiteScanned: (String) -> Unit
+) {
+    val context = LocalContext.current
+
+    // 2. Setup the Google ML Kit Code Scanner client
+    val options = GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        .enableAutoZoom()
+        .build()
+    val scanner = GmsBarcodeScanning.getClient(context, options)
+
+    // 3. Define the action to trigger the scanner
+    val startScan = {
+        scanner.startScan()
+            .addOnSuccessListener { barcode ->
+                val scannedText = barcode.rawValue
+                if (scannedText != null) {
+                    handleScannedResult(scannedText, context, onCampsiteScanned)
+                }
+            }
+            .addOnFailureListener { e ->
+                Toast.makeText(context, "Scan failed: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -90,6 +113,8 @@ fun EntrantQRCodeScreen() {
                         )
                     )
                 )
+                // 4. Make the box clickable to launch the scanner
+                .clickable { startScan() }
         ) {
             // Scanner label
             Row(
@@ -120,7 +145,7 @@ fun EntrantQRCodeScreen() {
 
             // Scanner status
             Text(
-                text = "•  Re-enter the screen to scan",
+                text = "•  Tap here to scan",
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 32.dp),
@@ -153,86 +178,96 @@ fun EntrantQRCodeScreen() {
 }
 
 /**
+ * Handles the scanned text. Checks if it's one of our campsite links,
+ * a regular web link, or just random text.
+ */
+private fun handleScannedResult(
+    text: String,
+    context: Context,
+    onCampsiteScanned: (String) -> Unit
+) {
+    if (text.startsWith("campsite://details/")) {
+        // Extract the campsite ID and navigate
+        val campsiteId = text.removePrefix("campsite://details/")
+        onCampsiteScanned(campsiteId)
+
+    } else if (text.startsWith("http://") || text.startsWith("https://")) {
+        // Fallback: If it's a normal web link, open in browser
+        openUrlInBrowser(context, text)
+
+    } else {
+        // Fallback: Random text
+        Toast.makeText(context, "Unknown QR format: $text", Toast.LENGTH_LONG).show()
+    }
+}
+
+/**
  * Draws the four corner markers and centre guide line
  * of the QR scanner frame.
  */
 @Composable
 private fun ScannerFrame(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val options = GmsBarcodeScannerOptions.Builder()
-        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-        .enableAutoZoom()
-        .build()
+    // Note: Scanner logic has been removed from here to prevent recomposition bugs.
+    // This Composable now purely handles drawing the UI frame.
+    Canvas(modifier = modifier) {
+        val left = size.width * 0.14f
+        val right = size.width * 0.86f
+        val top = size.height * 0.23f
+        val bottom = size.height * 0.72f
+        val cornerLength = 20.dp.toPx()
 
-    val scanner = GmsBarcodeScanning.getClient(context, options)
+        val framePath = Path().apply {
+            // Top-left
+            moveTo(left, top + cornerLength)
+            lineTo(left, top)
+            lineTo(left + cornerLength, top)
 
-    scanner.startScan()
-        .addOnSuccessListener { barcode ->
-            val scannedText = barcode.rawValue
-            if (scannedText != null) {
-                openUrlInBrowser(context, scannedText)
-            }
+            // Top-right
+            moveTo(right - cornerLength, top)
+            lineTo(right, top)
+            lineTo(right, top + cornerLength)
+
+            // Bottom-left
+            moveTo(left, bottom - cornerLength)
+            lineTo(left, bottom)
+            lineTo(left + cornerLength, bottom)
+
+            // Bottom-right
+            moveTo(right - cornerLength, bottom)
+            lineTo(right, bottom)
+            lineTo(right, bottom - cornerLength)
         }
-//    Canvas(modifier = modifier) {
-//        val left = size.width * 0.14f
-//        val right = size.width * 0.86f
-//        val top = size.height * 0.23f
-//        val bottom = size.height * 0.72f
-//        val cornerLength = 20.dp.toPx()
-//
-//        val framePath = Path().apply {
-//            // Top-left
-//            moveTo(left, top + cornerLength)
-//            lineTo(left, top)
-//            lineTo(left + cornerLength, top)
-//
-//            // Top-right
-//            moveTo(right - cornerLength, top)
-//            lineTo(right, top)
-//            lineTo(right, top + cornerLength)
-//
-//            // Bottom-left
-//            moveTo(left, bottom - cornerLength)
-//            lineTo(left, bottom)
-//            lineTo(left + cornerLength, bottom)
-//
-//            // Bottom-right
-//            moveTo(right - cornerLength, bottom)
-//            lineTo(right, bottom)
-//            lineTo(right, bottom - cornerLength)
-//        }
-//
-//        drawPath(
-//            path = framePath,
-//            color = Color.White,
-//            style = Stroke(
-//                width = 2.dp.toPx(),
-//                cap = StrokeCap.Round,
-//                join = StrokeJoin.Round
-//            )
-//        )
-//
-//        // Static horizontal scan guide
-//        val centreY = (top + bottom) / 2f
-//
-//        drawLine(
-//            color = Color.White.copy(alpha = 0.25f),
-//            start = Offset(left, centreY),
-//            end = Offset(right, centreY),
-//            strokeWidth = 1.dp.toPx()
-//        )
-//    }
+
+        drawPath(
+            path = framePath,
+            color = Color.White,
+            style = Stroke(
+                width = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+
+        // Static horizontal scan guide
+        val centreY = (top + bottom) / 2f
+
+        drawLine(
+            color = Color.White.copy(alpha = 0.25f),
+            start = Offset(left, centreY),
+            end = Offset(right, centreY),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
 }
 
-fun openUrlInBrowser(context: Context, url: String) {
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            context.startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(context, "can't find browser", Toast.LENGTH_SHORT).show()
-        }
-    } else {
-        Toast.makeText(context, "scan result: $url", Toast.LENGTH_LONG).show()
+/**
+ * Helper function to open a standard web URL in the device's browser.
+ */
+private fun openUrlInBrowser(context: Context, url: String) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "Can't find browser", Toast.LENGTH_SHORT).show()
     }
 }
