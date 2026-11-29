@@ -31,8 +31,6 @@ class OwnerCampsiteQRCodeScreenTest {
             OwnerCampsiteQRCodeScreen(
                 onBackClick = { backClicked = true },
                 campsiteViewModel = realViewModel, // 👈 Pass the real ViewModel
-                onShareClick = { /* Do nothing */ }, // 👈 Use empty lambda, NOT TODO()
-                onDownloadClick = { /* Do nothing */ },
                 campsiteId = dummyCampsiteId // 👈 Pass the dummy string
             )
         }
@@ -41,46 +39,4 @@ class OwnerCampsiteQRCodeScreenTest {
         assertTrue(backClicked)
     }
 
-    /**
-     * Tests share button
-     */
-    @Test
-    fun ownerCampsiteQRCodeScreen_shareButtonClicks() {
-        var shareClicked = false
-
-        composeTestRule.setContent {
-            OwnerCampsiteQRCodeScreen(
-                onBackClick = {},
-                onShareClick = { shareClicked = true },
-                campsiteViewModel = realViewModel,
-                onDownloadClick = {},
-                campsiteId = dummyCampsiteId
-            )
-        }
-
-        // share button clicked
-        composeTestRule.onNodeWithContentDescription("Share").performClick()
-        assertTrue(shareClicked)
-    }
-
-    /**
-     * Tests download button
-     */
-    @Test
-    fun ownerCampsiteQRCodeScreen_downloadButtonClicks() {
-        var downloadClicked = false
-
-        composeTestRule.setContent {
-            OwnerCampsiteQRCodeScreen(
-                onBackClick = {},
-                onDownloadClick = { downloadClicked = true },
-                campsiteViewModel = realViewModel,
-                onShareClick = {},
-                campsiteId = dummyCampsiteId
-            )
-        }
-
-        composeTestRule.onNodeWithContentDescription("Download").performClick()
-        assertTrue(downloadClicked)
-    }
 }

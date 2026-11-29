@@ -5,13 +5,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -22,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,21 +44,17 @@ import kotlin.String
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
-private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
 
 /**
  * Displays a campsite's QR code.
  *
- * Campsite details and the QR image are temporary.
- * Share and Download will be implemented later.
+ * Generates a scannable campsite link and refreshes it when the link changes.
  */
 @Composable
 fun OwnerCampsiteQRCodeScreen(
     campsiteViewModel: CampsiteViewModel,
     onBackClick: () -> Unit,
-    onShareClick: () -> Unit = {},
-    onDownloadClick: () -> Unit = {},
     campsiteId: String
 ) {
     var showQrDialog by remember { mutableStateOf(false) }
@@ -141,7 +133,7 @@ fun OwnerCampsiteQRCodeScreen(
                 if (campsiteId != null) {
                     // Define the data format. We will use a custom URI scheme.
                     val qrData = "campsite://details/${campsiteId}"
-                    val qrBitmap = remember { generateQrCode(qrData) }
+                    val qrBitmap = remember(qrData) { generateQrCode(qrData) }
 
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -169,27 +161,6 @@ fun OwnerCampsiteQRCodeScreen(
                 }
 
             }
-        }
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        // Share and Download actions
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            QRCodeAction(
-                label = "Share",
-                icon = Icons.Outlined.Share,
-                onClick = onShareClick
-            )
-
-            QRCodeAction(
-                label = "Download",
-                icon = Icons.Outlined.Download,
-                onClick = onDownloadClick
-            )
         }
 
         Spacer(modifier = Modifier.height(28.dp))
@@ -314,46 +285,6 @@ private fun QRCodePlaceholder() {
 //                    row * column * 7
 //            ) % 11 < 5
 //}
-
-/**
- * Circular action button used for Share and Download.
- */
-@Composable
-private fun QRCodeAction(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.size(52.dp),
-            shape = CircleShape,
-            color = ChipBackground
-        ) {
-            Box(
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    modifier = Modifier.size(23.dp),
-                    tint = PrimaryColor
-                )
-            }
-        }
-
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = PrimaryColor
-        )
-    }
-}
 
 fun generateQrCode(text: String, size: Int = 512): ImageBitmap? {
     return try {
