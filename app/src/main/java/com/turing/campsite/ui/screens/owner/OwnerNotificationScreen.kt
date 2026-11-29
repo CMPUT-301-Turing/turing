@@ -96,18 +96,6 @@ fun OwnerNotificationScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // Notification history description
-            Text(
-                text = "As of 10 Nov 2026",
-                fontSize = 12.sp,
-                color = SecondaryText
-            )
-
-            Text(
-                text = "Sample sent history · November lottery",
-                fontSize = 12.sp,
-                color = SecondaryText
-            )
 
             Spacer(modifier = Modifier.height(22.dp))
 
