@@ -1,3 +1,8 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Profile photo add, change and remove (US 01.08.02).
+ * References: https://developer.android.com/training/data-storage/shared/photopicker
+ *             https://firebase.google.com/docs/firestore/quotas
+ */
 /* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
  * Scope: Role-aware view switching using the signed-in profile and shared navigation guards.
  */
@@ -43,6 +48,7 @@ import androidx.compose.ui.unit.sp
 
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.data.model.User
+import com.turing.campsite.ui.components.ProfilePhoto
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -174,6 +180,8 @@ fun UserProfileScreen(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                ProfilePhoto(image = user?.profileImage ?: "", size = 64.dp)
+
                 ProfileField(
                     label = "Name",
                     value = profileValue(user, user?.name),

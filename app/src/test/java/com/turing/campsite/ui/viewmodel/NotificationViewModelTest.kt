@@ -1,5 +1,8 @@
 package com.turing.campsite.ui.viewmodel
 
+import com.turing.campsite.data.model.EntryResult
+import com.turing.campsite.data.model.Lottery
+import com.turing.campsite.data.model.LotteryEntry
 import com.turing.campsite.data.model.Notification
 import com.turing.campsite.data.model.NotificationType
 import com.turing.campsite.data.model.User
@@ -16,8 +19,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.doThrow
+import org.mockito.Mockito.eq
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verifyNoInteractions
@@ -149,5 +154,19 @@ class NotificationViewModelTest {
         verify(repository).markRead("n1")
         assertTrue(viewModel.notifications[0].read)
         assertEquals(1, viewModel.unreadCount) // 2 unread - 1 = 1
+    }
+
+    @Test
+    fun notifyResults_oneWinner_getsWonNotification() = runBlocking<Unit> {
+        val entries = listOf(
+            LotteryEntry(entrantId = "u1", result = EntryResult.WON),
+            LotteryEntry(entrantId = "u2", result = EntryResult.PENDING)
+        )
+        val captor = ArgumentCaptor.forClass(Notification::class.java)
+
+        viewModel.notifyResults(Lottery(name = "Fall Draw"), entries)
+
+        verify(repository).sendToMany(eq(listOf("u1")) ?: emptyList(), captor.capture() ?: Notification())
+        assertEquals(NotificationType.LOTTERY_WON, captor.value.type)
     }
 }

@@ -1,3 +1,8 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Profile photo add, change and remove (US 01.08.02).
+ * References: https://developer.android.com/training/data-storage/shared/photopicker
+ *             https://firebase.google.com/docs/firestore/quotas
+ */
 package com.turing.campsite.ui.viewmodel
 
 import androidx.compose.runtime.getValue
@@ -84,6 +89,19 @@ class UserViewModel(
         launchCall {
             repository.setNotificationsEnabled(uid, enabled)
             user = user?.copy(notificationsEnabled = enabled)
+        }
+    }
+
+    /**
+     * Saves a new profile photo, or removes it when image is empty.
+     *
+     * @param uid the uid of the user to update
+     * @param image the photo as a Base64 JPEG, or empty to remove it
+     */
+    fun setProfileImage(uid: String, image: String) {
+        launchCall {
+            repository.setProfileImage(uid, image)
+            user = user?.copy(profileImage = image)
         }
     }
 

@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Test for removing a profile photo (US 01.08.02).
+ */
 package com.turing.campsite.ui.viewmodel
 
 import com.turing.campsite.data.model.User
@@ -137,6 +140,17 @@ class UserViewModelTest {
 
         verify(repository).setNotificationsEnabled("u1", false)
         assertEquals(false, viewModel.user?.notificationsEnabled) // was true by default
+    }
+
+    @Test
+    fun setProfileImage_empty_photoRemoved() = runBlocking<Unit> {
+        doReturn(alice.copy(profileImage = "abc")).`when`(repository).get("u1")
+        viewModel.load("u1")
+
+        viewModel.setProfileImage("u1", "")
+
+        verify(repository).setProfileImage("u1", "")
+        assertEquals("", viewModel.user?.profileImage) // was "abc"
     }
 
     @Test
