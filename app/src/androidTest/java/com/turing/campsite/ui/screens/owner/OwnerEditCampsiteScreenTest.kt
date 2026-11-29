@@ -1,118 +1,81 @@
 package com.turing.campsite.ui.screens.owner
 
-import org.junit.Rule
-import org.junit.Test
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
-import com.turing.campsite.ui.viewmodel.CampsiteViewModel
+import com.turing.campsite.data.model.Campsite
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
 
-
-
-
-/**
- * OwnerEditCampsiteScreen UI tests
- *
- * Tests pretty much all buttons on the screen
- */
+/** Tests edit-form actions with local data, without reading or writing Firestore. */
 class OwnerEditCampsiteScreenTest {
-
-
-
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val dummyCampsiteId = "test_campsite_123"
-    private val realViewModel = CampsiteViewModel()
+    private val campsite = Campsite(
+        id = "test_campsite_123",
+        ownerId = "test_owner",
+        name = "Test Campsite",
+        maxOccupancy = 4,
+        description = "A quiet campsite",
+        location = "Edmonton",
+        mapLocation = "53.5, -113.5",
+        tags = listOf("Forest"),
+        rulesText = "No fires",
+        cancellationPolicy = "24 hours",
+        confirmationRequired = false,
+        active = true
+    )
 
-    /**
-     * Tests back button
-     */
     @Test
     fun ownerEditCampsiteScreen_backButtonClicks() {
-
         var backClicked = false
-
-
         composeTestRule.setContent {
-
-
-
             OwnerEditCampsiteScreen(
-
+                currentCampsite = campsite,
                 onBackClick = { backClicked = true },
-                campsiteId = dummyCampsiteId,
-                campsiteViewModel = realViewModel
+                onUpdate = { error("Back must not save changes") }
             )
         }
 
-
         composeTestRule.onNodeWithContentDescription("Back").performClick()
-
-
         assertTrue(backClicked)
     }
 
-
-
-    /**
-     * Tests update button
-     */
     @Test
     fun ownerEditCampsiteScreen_updateButtonClicks() {
-
-        var updateClicked = false
-
-
+        var updatedCampsite: Campsite? = null
         composeTestRule.setContent {
-
             OwnerEditCampsiteScreen(
-                onBackClick = {},
-                campsiteId = dummyCampsiteId,
-                campsiteViewModel = realViewModel,
+                currentCampsite = campsite,
+                onBackClick = { error("The form must wait for persistence before navigating") },
+                onUpdate = { updatedCampsite = it }
             )
-
         }
 
-
+        composeTestRule.onNodeWithText(campsite.name).assertIsDisplayed()
+        composeTestRule.onNodeWithText(campsite.name).performTextReplacement("Updated Campsite")
         composeTestRule.onNodeWithText("Update").performClick()
-
-
-        assertTrue(updateClicked)
+        assertEquals(campsite.copy(name = "Updated Campsite"), updatedCampsite)
     }
 
-
-
-    /**
-     * Tests cancel button
-     */
     @Test
     fun ownerEditCampsiteScreen_cancelButtonClicks() {
-
         var cancelClicked = false
-
-
-
         composeTestRule.setContent {
-
             OwnerEditCampsiteScreen(
+                currentCampsite = campsite,
                 onBackClick = { cancelClicked = true },
-                campsiteId = dummyCampsiteId,
-                campsiteViewModel = realViewModel
+                onUpdate = { error("Cancel must not save changes") }
             )
         }
 
-
-
-        // find cancel and click it
         composeTestRule.onNodeWithText("Cancel").performClick()
-
-
-
         assertTrue(cancelClicked)
-
     }
-
 }

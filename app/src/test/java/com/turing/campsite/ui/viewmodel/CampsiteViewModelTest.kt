@@ -147,7 +147,9 @@ class CampsiteViewModelTest {
     @Test
     fun update_campsiteInList_replacesOldCopy() = runBlocking<Unit> {
         doReturn(listOf(pinewood, lakeside)).`when`(repository).listAll()
+        doReturn(listOf(pinewood, lakeside)).`when`(repository).listByOwner("owner1")
         viewModel.loadAll()
+        viewModel.listByOwner("owner1")
         val renamed = pinewood.copy(name = "Pinewood Retreat")
 
         viewModel.update(renamed)
@@ -155,6 +157,7 @@ class CampsiteViewModelTest {
         verify(repository).update(renamed)
         assertEquals("Pinewood Retreat", viewModel.campsites[0].name)
         assertEquals(2, viewModel.campsites.size)
+        assertEquals(listOf(renamed, lakeside), viewModel.ownerCampsites)
     }
 
     @Test

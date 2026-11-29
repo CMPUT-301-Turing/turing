@@ -887,6 +887,7 @@ fun MapPickerDialog(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
+                        enabled = selectedLatLng != null,
                         onClick = {
                             selectedLatLng?.let {
                                 onLocationSelected(it.latitude, it.longitude)

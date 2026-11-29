@@ -132,6 +132,7 @@ class CampsiteViewModel(
         launchCall {
             repository.update(campsite)
             campsites = campsites.map { if (it.id == campsite.id) campsite else it }
+            ownerCampsites = ownerCampsites.map { if (it.id == campsite.id) campsite else it }
             if (selectedCampsite?.id == campsite.id) selectedCampsite = campsite
             onSuccess()
         }
