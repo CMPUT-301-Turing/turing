@@ -4,6 +4,7 @@
 
 package com.turing.campsite.navigation
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
@@ -18,6 +19,10 @@ import com.turing.campsite.ui.screens.shared.UserProfileScreen
 import com.turing.campsite.ui.screens.shared.UserEditProfileScreen
 import com.turing.campsite.ui.screens.shared.UserView
 import com.turing.campsite.ui.viewmodel.UserViewModel
+import com.turing.campsite.ui.viewmodel.MessageViewModel
+import com.turing.campsite.ui.screens.owner.OwnerMessageScreen
+import java.text.SimpleDateFormat
+import java.util.Locale
 import com.turing.campsite.data.auth.LocalCurrentUid
 import com.turing.campsite.data.auth.LocalCurrentUser
 import com.turing.campsite.data.model.UserRole
@@ -135,4 +140,37 @@ fun NavGraphBuilder.sharedGraph(
             }
         )
     }
+}
+
+/**
+ * The chat about one reservation, for the entrant or the owner on it.
+ *
+ * @param reservationId the Firestore document id of the reservation
+ */
+@Composable
+fun ReservationChat(reservationId: String, onBackClick: () -> Unit) {
+    val messageViewModel: MessageViewModel = viewModel()
+    val uid = LocalCurrentUid.current
+    ErrorToast(messageViewModel)
+
+    LaunchedEffect(reservationId, uid) {
+        if (uid.isNotBlank()) {
+            messageViewModel.openChat(reservationId, uid)
+        }
+    }
+
+    val reservation = messageViewModel.reservation
+    val format = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
+    val dates = listOfNotNull(reservation?.startDate, reservation?.endDate)
+        .joinToString(" – ") { format.format(it.toDate()) }
+
+    OwnerMessageScreen(
+        onBackClick = onBackClick,
+        currentUserId = uid,
+        otherUserName = messageViewModel.otherUserName,
+        campsiteName = messageViewModel.campsiteName,
+        reservationDates = dates,
+        messages = messageViewModel.messages,
+        onSend = { text -> messageViewModel.reply(uid, text) }
+    )
 }

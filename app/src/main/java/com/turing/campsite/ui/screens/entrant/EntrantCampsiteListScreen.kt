@@ -68,7 +68,8 @@ private val lotteryResults = listOf(
 
 @Composable
 fun EntrantCampsiteListScreen(
-    reservationViewModel: ReservationViewModel
+    reservationViewModel: ReservationViewModel,
+    onMessageClick: (Reservation) -> Unit = {}
 ) {
     val currentUserId = LocalCurrentUid.current
     val allReservations = reservationViewModel.reservations
@@ -185,7 +186,7 @@ fun EntrantCampsiteListScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         when (selectedSection) {
-            CampsiteListSection.ACTIVE_RESERVATIONS -> ReservationListContent(activeReservations)
+            CampsiteListSection.ACTIVE_RESERVATIONS -> ReservationListContent(activeReservations, onMessageClick)
             CampsiteListSection.INACTIVE_RESERVATIONS -> ReservationListContent(inactiveReservations)
             CampsiteListSection.WAITLISTS_AND_LOTTERIES -> WaitlistsAndLotteriesContent()
             CampsiteListSection.LOTTERY_RESULTS -> LotteryResultsContent()
@@ -195,7 +196,8 @@ fun EntrantCampsiteListScreen(
 
 @Composable
 private fun ReservationListContent(
-    reservations: List<Reservation>
+    reservations: List<Reservation>,
+    onMessageClick: ((Reservation) -> Unit)? = null
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -206,7 +208,10 @@ private fun ReservationListContent(
             items = reservations,
             key = { it.id }
         ) { reservation ->
-            ReservationCard(reservation)
+            ReservationCard(
+                reservation = reservation,
+                onMessageClick = onMessageClick?.let { { it(reservation) } }
+            )
         }
     }
 }
