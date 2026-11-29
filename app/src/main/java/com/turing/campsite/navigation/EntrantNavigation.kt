@@ -76,8 +76,23 @@ fun NavGraphBuilder.entrantGraph(
         EntrantSelectCampsiteScreen(navController)
     }
 
-    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = Routes.ENTRANT_QR_CODE) {
-        EntrantQRCodeScreen()
+    roleComposable(
+        requiredRole = UserRole.ENTRANT,
+        navController = navController,
+        route = Routes.ENTRANT_QR_CODE
+    ) {
+        EntrantQRCodeScreen(
+            onCampsiteScanned = { campsiteId ->
+                navController.navigate(
+                    "${Routes.ENTRANT_CAMPSITE_DETAILS}/${Uri.encode(campsiteId)}"
+                ) {
+                    popUpTo(Routes.ENTRANT_HOME) {
+                        inclusive = false
+                    }
+                    launchSingleTop = true
+                }
+            }
+        )
     }
 
     roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = Routes.ENTRANT_NOTIFICATION) {
