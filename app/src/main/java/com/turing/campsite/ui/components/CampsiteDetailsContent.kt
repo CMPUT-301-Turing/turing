@@ -22,6 +22,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -46,7 +50,8 @@ private val StarColor = Color(0xFFC19A49)
 @Composable
 fun ColumnScope.CampsiteDetailsContent(
     campsite: Campsite,
-    onLeaveReviewClick: (() -> Unit)? = null
+    onLeaveReviewClick: (() -> Unit)? = null,
+    reviews: List<Review>? = null
 ) {
     Spacer(modifier = Modifier.height(2.dp))
 
@@ -129,7 +134,8 @@ fun ColumnScope.CampsiteDetailsContent(
     CampsiteReviewsSection(
         rating = "%.2f".format(campsite.ratingAverage),
         reviewCount = campsite.ratingCount,
-        onLeaveReviewClick = onLeaveReviewClick
+        onLeaveReviewClick = onLeaveReviewClick,
+        reviews = reviews
     )
 }
 
@@ -266,7 +272,7 @@ fun CampsiteReviewsSection(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "Reviews",
+                text = "Reviews ($reviewCount)",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = PrimaryColor
@@ -278,13 +284,6 @@ fun CampsiteReviewsSection(
                 color = PrimaryColor
             )
 
-            Spacer(modifier = Modifier.weight(1f))
-
-            Text(
-                text = "See all $reviewCount",
-                fontSize = 12.sp,
-                color = PrimaryColor
-            )
         }
 
         if (reviews != null) {
@@ -679,8 +678,9 @@ private fun CampsiteReviewList(
     onRemoveReview: ((Review) -> Unit)?,
     isRemoving: Boolean
 ) {
+    var visibleCount by remember(reviews) { mutableIntStateOf(5) }
     if (reviews.isEmpty()) Text("No reviews yet.", color = SecondaryText)
-    for (review in reviews) {
+    for (review in reviews.take(visibleCount)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(9.dp),
@@ -704,4 +704,10 @@ private fun CampsiteReviewList(
             }
         }
     }
+    if (visibleCount < reviews.size) {
+        TextButton(onClick = { visibleCount = (visibleCount + 5).coerceAtMost(reviews.size) }) {
+            Text("Show more")
+        }
+    }
+
 }

@@ -153,7 +153,8 @@ fun EntrantCampsiteDetailsScreen(
                 ) {
                     CampsiteDetailsContent(
                         campsite = campsite,
-                        onLeaveReviewClick = { showLeaveCommentBox = true }
+                        onLeaveReviewClick = { showLeaveCommentBox = true },
+                        reviews = campsiteViewModel.reviews
                     )
                 }
 

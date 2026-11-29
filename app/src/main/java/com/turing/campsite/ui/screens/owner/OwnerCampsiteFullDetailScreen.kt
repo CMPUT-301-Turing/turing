@@ -39,9 +39,11 @@ import androidx.compose.ui.unit.sp
 import com.turing.campsite.ui.components.CampsiteCover
 import com.turing.campsite.ui.components.CampsiteInformationCard
 import com.turing.campsite.ui.components.CampsitePoliciesCard
+import com.turing.campsite.ui.components.CampsiteReviewsSection
 import com.turing.campsite.ui.components.CampsiteDetailCard
 import com.turing.campsite.PrimaryColor
 
+import com.turing.campsite.data.model.Review
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
@@ -91,7 +93,8 @@ fun OwnerCampsiteFullDetailScreen(
         onQRCodeClick = onQRCodeClick,
         onEditLotteryClick = onEditLotteryClick,
         onLotteryClick = onLotteryClick,
-        onReservationsClick = onReservationsClick
+        onReservationsClick = onReservationsClick,
+        reviews = campsiteViewModel.reviews
     )
 }
 
@@ -110,7 +113,8 @@ fun OwnerCampsiteFullDetailScreen(
     onQRCodeClick: () -> Unit,
     onEditLotteryClick: () -> Unit,
     onLotteryClick: () -> Unit,
-    onReservationsClick: () -> Unit
+    onReservationsClick: () -> Unit,
+    reviews: List<Review> = emptyList()
 ) {
     Column(
         modifier = Modifier
@@ -200,6 +204,12 @@ fun OwnerCampsiteFullDetailScreen(
                         campsite.maxOccupancy,
                         campsite.description,
                         campsite.tags
+                    )
+
+                    CampsiteReviewsSection(
+                        rating = "%.2f".format(campsite.ratingAverage),
+                        reviewCount = campsite.ratingCount,
+                        reviews = reviews
                     )
 
                     CampsitePoliciesCard(campsite.rulesText)
