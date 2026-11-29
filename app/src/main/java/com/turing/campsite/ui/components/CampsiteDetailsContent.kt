@@ -228,55 +228,6 @@ private fun CampsitePhotoPlaceholder(
     }
 }
 
-//@Composable
-//fun CampsiteLocationCard(
-//    location: String
-//) {
-//    Surface(
-//        modifier = Modifier.fillMaxWidth(),
-//        shape = RoundedCornerShape(10.dp),
-//        color = ChipBackground
-//    ) {
-//        Row(
-//            modifier = Modifier.padding(14.dp),
-//            verticalAlignment = Alignment.CenterVertically,
-//            horizontalArrangement = Arrangement.spacedBy(12.dp)
-//        ) {
-//            Icon(
-//                imageVector = Icons.Outlined.Place,
-//                contentDescription = null,
-//                modifier = Modifier.size(24.dp),
-//                tint = PrimaryColor
-//            )
-//
-//            Column(
-//                modifier = Modifier.weight(1f),
-//                verticalArrangement = Arrangement.spacedBy(4.dp)
-//            ) {
-//                Text(
-//                    text = location,
-//                    fontSize = 13.sp,
-//                    fontWeight = FontWeight.SemiBold,
-//                    color = PrimaryColor
-//                )
-//
-//                Text(
-//                    text = "View location & directions",
-//                    fontSize = 11.sp,
-//                    color = SecondaryText
-//                )
-//            }
-//
-//            Icon(
-//                imageVector = Icons.Outlined.ArrowOutward,
-//                contentDescription = null,
-//                modifier = Modifier.size(20.dp),
-//                tint = PrimaryColor
-//            )
-//        }
-//    }
-//}
-
 
 @Composable
 fun CampsiteLocationCard(
