@@ -146,7 +146,8 @@ fun NavGraphBuilder.adminGraph(
                 isLoading = campsiteViewModel.isLoading,
                 errorMessage = campsiteViewModel.errorMessage,
                 onBackClick = { navController.popBackStack() },
-                onRetry = { campsiteViewModel.select(campsiteId) }
+                onRetry = { campsiteViewModel.select(campsiteId) },
+                onRemoveReview = { reviewId -> campsiteViewModel.removeReview(campsiteId, reviewId) }
             )
         }
 
