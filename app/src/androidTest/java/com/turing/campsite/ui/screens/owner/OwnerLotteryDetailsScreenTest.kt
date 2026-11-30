@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import org.junit.Assert.assertTrue
+import com.turing.campsite.data.model.Lottery
 
 /**
  * OwnerLotteryDetailsScreen UI tests
@@ -35,8 +36,11 @@ class OwnerLotteryDetailsScreenTest {
         composeTestRule.setContent {
 
             OwnerLotteryDetailsScreen(
+                lottery = Lottery(id = "lottery1"),
+                campsites = emptyList(),
+                entries = emptyList(),
                 onBackClick = { clickedN = true },
-
+                onEditLotteryClick = {},
                 onSendNotificationClick = {}
             )
         }
@@ -62,8 +66,11 @@ class OwnerLotteryDetailsScreenTest {
         composeTestRule.setContent {
 
             OwnerLotteryDetailsScreen(
+                lottery = Lottery(id = "lottery1"),
+                campsites = emptyList(),
+                entries = emptyList(),
                 onBackClick = {},
-
+                onEditLotteryClick = {},
                 onSendNotificationClick = { clickedA = true }
             )
 

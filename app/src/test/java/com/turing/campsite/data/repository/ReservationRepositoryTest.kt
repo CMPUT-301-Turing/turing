@@ -44,26 +44,27 @@ class ReservationRepositoryTest : FirestoreTestFixture("reservations") {
     }
 
     /**
-     * Given a successful write, expects the generated document ID on the input model and as the return value.
+     * A successful write saves the generated ID without mutating the caller's reservation.
      */
-    @Test fun addAssignsAndReturnsGeneratedId() = runBlocking<Unit> {
-        val value = Reservation(id = "previous")
+    @Test fun addSavesAndReturnsGeneratedIdWithoutMutatingInput() = runBlocking<Unit> {
+        val value = Reservation(id = "previous", entrantId = "entrant", campsiteId = "campsite")
         assertEquals("generated", ReservationRepository().add(value))
-        assertEquals("generated", value.id)
-        verify(generatedDoc).set(value)
+        assertEquals("previous", value.id)
+        verify(generatedDoc).set(value.copy(id = "generated"))
         verify(collection).document()
         verify(collection, never()).document(anyString())
         verify(doc, never()).set(anyPayload())
     }
     /**
-     * Given a failed write, expects the same exception without promising when the input ID changes.
+     * A failed write propagates the same exception and leaves the caller's reservation unchanged.
      */
     @Test fun addPropagatesWriteFailure() = runBlocking<Unit> {
         val value = Reservation()
         val failure = IllegalStateException("write failed")
-        doReturn(failed<Void>(failure)).`when`(generatedDoc).set(value)
+        doReturn(failed<Void>(failure)).`when`(generatedDoc).set(anyPayload())
         try { ReservationRepository().add(value); fail("Expected write failure") }
         catch (actual: IllegalStateException) { assertSame(failure, actual) }
+        assertEquals("", value.id)
     }
 
     /**

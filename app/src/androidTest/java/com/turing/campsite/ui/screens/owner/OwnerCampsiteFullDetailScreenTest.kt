@@ -10,6 +10,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertTrue
 import com.turing.campsite.data.model.Campsite
+import com.turing.campsite.data.model.Lottery
+import org.junit.Assert.assertEquals
 
 
 
@@ -51,6 +53,7 @@ class OwnerCampsiteFullDetailScreenTest {
 
             OwnerCampsiteFullDetailScreen(
                 campsite = testCampsite,
+                lotteries = emptyList(),
 
 
                 onBackClick = { backClicked = true },
@@ -96,6 +99,7 @@ class OwnerCampsiteFullDetailScreenTest {
 
             OwnerCampsiteFullDetailScreen(
                 campsite = testCampsite,
+                lotteries = emptyList(),
                 onBackClick = {},
 
                 onEditClick = { editClicked = true },
@@ -129,7 +133,8 @@ class OwnerCampsiteFullDetailScreenTest {
     fun ownerCampsiteFullDetailScreen_lotteryLinkClicks()
     {
 
-        var lotteryClicked = false
+        var clickedLotteryId: String? = null
+        val lottery = Lottery(id = "lottery1", name = "Riverbend Lottery", campsiteID = listOf(testCampsite.id))
 
 
 
@@ -138,13 +143,14 @@ class OwnerCampsiteFullDetailScreenTest {
 
             OwnerCampsiteFullDetailScreen(
                 campsite = testCampsite,
+                lotteries = listOf(lottery),
 
                 onBackClick = {},
                 onEditClick = {},
                 onQRCodeClick = {},
                 onEditLotteryClick = {},
 
-                onLotteryClick = { lotteryClicked = true },
+                onLotteryClick = { clickedLotteryId = it },
 
                 onReservationsClick = {}
             )
@@ -153,12 +159,12 @@ class OwnerCampsiteFullDetailScreenTest {
 
 
         // the link is at the bottom of the page, so scroll down to it first
-        composeTestRule.onNodeWithText("Lottery & Waitlist Details").performScrollTo()
+        composeTestRule.onNodeWithText(lottery.name).performScrollTo()
 
         // click the button
-        composeTestRule.onNodeWithText("Lottery & Waitlist Details").performClick()
+        composeTestRule.onNodeWithText(lottery.name).performClick()
 
         // check if clicked
-        assertTrue(lotteryClicked)
+        assertEquals(lottery.id, clickedLotteryId)
     }
 }

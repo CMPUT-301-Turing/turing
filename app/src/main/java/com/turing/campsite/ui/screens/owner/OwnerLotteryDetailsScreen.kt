@@ -56,8 +56,7 @@ private val PendingText = Color(0xFF836A3C)
  * Displays lottery configuration, automatic draw status,
  * and waitlist entrants.
  *
- * Data is currently static.
- * Navigation is handled through callbacks.
+ * Loads the lottery and campsites, then delegates to the stateless overload.
  */
 @Composable
 fun OwnerLotteryDetailsScreen(
@@ -77,6 +76,27 @@ fun OwnerLotteryDetailsScreen(
             campsiteViewModel.loadByIds(it.campsiteID)
         }
     }
+
+    OwnerLotteryDetailsScreen(
+        lottery = lottery,
+        campsites = campsiteViewModel.campsites,
+        entries = lotteryViewModel.entries,
+        onBackClick = onBackClick,
+        onSendNotificationClick = onSendNotificationClick,
+        onEditLotteryClick = onEditLotteryClick
+    )
+}
+
+/** Displays supplied lottery data without starting repository requests. */
+@Composable
+fun OwnerLotteryDetailsScreen(
+    lottery: Lottery?,
+    campsites: List<Campsite>,
+    entries: List<LotteryEntry>,
+    onBackClick: () -> Unit,
+    onSendNotificationClick: () -> Unit,
+    onEditLotteryClick: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -135,7 +155,7 @@ fun OwnerLotteryDetailsScreen(
                 lottery?.let{
                     LotteryOverviewSection(
                         lottery = it,
-                        campsites = campsiteViewModel.campsites)
+                        campsites = campsites)
                 }
             }
 
@@ -206,7 +226,7 @@ fun OwnerLotteryDetailsScreen(
                         ) {
                             if (lottery!= null) {
                                 if (lottery.capOn) {
-                                    val currentCap = lotteryViewModel.entries.size
+                                    val currentCap = entries.size
                                     val maxCap = lottery.lotteryCap
                                     Text(
                                         text = "$currentCap/$maxCap",
@@ -220,7 +240,7 @@ fun OwnerLotteryDetailsScreen(
                                     )
                                 } else {
                                     Text(
-                                        text = "${lotteryViewModel.entries.size} entrants",
+                                        text = "${entries.size} entrants",
                                         fontSize = 12.sp,
                                         color = PrimaryColor
                                     )
@@ -239,7 +259,7 @@ fun OwnerLotteryDetailsScreen(
 
             // Individual waitlist entrants
             items(
-                items = lotteryViewModel.entries,
+                items = entries,
                 key = { it.id }
             ) { lotteryEntry ->
                 WaitlistEntrantCard(lotteryEntry)

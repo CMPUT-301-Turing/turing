@@ -39,6 +39,7 @@ class OwnerHomeScreenTest {
                 onRegisterCampsiteClick = { clicked = true },
 
                 onCreateLotteryClick = {},
+                onActiveLotteryClick = {},
                 onCampsiteClick = {}
             )
 
@@ -73,6 +74,7 @@ class OwnerHomeScreenTest {
                 onRegisterCampsiteClick = {},
 
                 onCreateLotteryClick = { clicked = true },
+                onActiveLotteryClick = {},
 
                 onCampsiteClick = {}
             )
@@ -107,6 +109,7 @@ class OwnerHomeScreenTest {
                 onProfileClick = {},
                 onRegisterCampsiteClick = {},
                 onCreateLotteryClick = {},
+                onActiveLotteryClick = {},
                 onCampsiteClick = {}
             )
 
