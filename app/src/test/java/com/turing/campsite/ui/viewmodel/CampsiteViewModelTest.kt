@@ -150,7 +150,9 @@ class CampsiteViewModelTest {
     @Test
     fun update_campsiteInList_replacesOldCopy() = runBlocking<Unit> {
         doReturn(listOf(pinewood, lakeside)).`when`(repository).listAll()
+        doReturn(listOf(pinewood, lakeside)).`when`(repository).listByOwner("owner1")
         viewModel.loadAll()
+        viewModel.listByOwner("owner1")
         val renamed = pinewood.copy(name = "Pinewood Retreat")
 
         viewModel.update(renamed)
@@ -158,6 +160,7 @@ class CampsiteViewModelTest {
         verify(repository).update(renamed)
         assertEquals("Pinewood Retreat", viewModel.campsites[0].name)
         assertEquals(2, viewModel.campsites.size)
+        assertEquals(listOf(renamed, lakeside), viewModel.ownerCampsites)
     }
 
     @Test
@@ -216,5 +219,16 @@ class CampsiteViewModelTest {
         verify(repository).addReview("c1", review)
         assertEquals(4.0, viewModel.selectedCampsite!!.ratingAverage, 0.001)
         assertEquals(1, viewModel.reviews.size)
+    }
+
+    @Test
+    fun setImage_empty_photoRemovedFromList() = runBlocking<Unit> {
+        doReturn(listOf(pinewood.copy(imageUrl = "abc"), lakeside)).`when`(repository).listAll()
+        viewModel.loadAll()
+
+        viewModel.setImage("c1", "")
+
+        verify(repository).setImage("c1", "")
+        assertEquals("", viewModel.campsites[0].imageUrl) // was "abc"
     }
 }

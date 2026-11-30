@@ -95,7 +95,7 @@ fun EntrantHomeScreen(
         lotteryViewModel.loadOpen()
     }
 
-    val activeCampsites = campsites.filter { it.statusLabel.equals("Active", ignoreCase = true) }
+    val activeCampsites = campsites.filter { it.active }
     var filteredCampsites = activeCampsites
 
     filteredCampsites = activeCampsites.filter { campsite ->

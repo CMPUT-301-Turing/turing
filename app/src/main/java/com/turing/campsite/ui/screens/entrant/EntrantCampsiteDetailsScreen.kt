@@ -56,7 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.turing.campsite.data.auth.LocalCurrentUid
 import com.turing.campsite.ui.components.CampsiteDetailsContent
 import com.turing.campsite.PrimaryColor
@@ -312,27 +314,33 @@ private fun EntrantLotterySection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (selected?.statusLabel == "Active"){
+                if (selected?.statusLabel == "Active") {
                     Text(
                         text = "•  Lottery open",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = PrimaryColor
                     )
+                    val registrationEnd = selectedlot?.registrationEnd
 
-                    if(selectedlot?.registrationEnd == null){
+                    if (registrationEnd == null) {
                         Text(
                             text = "No current Deadline set",
                             fontSize = 11.sp,
                             color = SecondaryText
                         )
-                    }
+                    } else {
+                        val formattedDate = remember(registrationEnd) {
+                            val formatter = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+                            formatter.format(registrationEnd.toDate())
+                        }
 
-                    Text(
-                        text = "Closes ${selectedlot?.registrationEnd}",
-                        fontSize = 11.sp,
-                        color = SecondaryText
-                    )
+                        Text(
+                            text = "Closes $formattedDate",
+                            fontSize = 11.sp,
+                            color = SecondaryText
+                        )
+                    }
                 }
                 else{
                     Text(

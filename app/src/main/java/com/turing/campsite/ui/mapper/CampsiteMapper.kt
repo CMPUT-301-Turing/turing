@@ -25,7 +25,8 @@ fun CampsiteFormData.toCampsite(ownerId: String): Campsite {
         mapLocation = mapLocation.trim(),
         cancellationPolicy = cancellationPolicy.trim(),
         confirmationRequired = confirmationRequired,
-        active = isActive
+        active = isActive,
+        imageUrl = image
     )
 }
 

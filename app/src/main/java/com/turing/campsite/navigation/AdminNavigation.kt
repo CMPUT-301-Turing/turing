@@ -24,6 +24,8 @@ import com.turing.campsite.ui.screens.admin.AdminBrowseProfilesScreen
 import com.turing.campsite.ui.screens.admin.AdminBrowseCampsiteScreen
 import com.turing.campsite.ui.screens.admin.AdminMessageLogScreen
 import com.turing.campsite.ui.screens.admin.AdminBrowseImageScreen
+import com.turing.campsite.ui.screens.admin.ImageType
+import com.turing.campsite.ui.screens.admin.UploadedImage
 import com.turing.campsite.ui.screens.admin.AdminNotificationLogScreen
 import com.turing.campsite.ui.screens.admin.AdminConversationHistoryScreen
 
@@ -170,10 +172,42 @@ fun NavGraphBuilder.adminGraph(
             )
         }
 
-        roleComposable(requiredRole = UserRole.ADMIN, navController = navController, route = Routes.ADMIN_BROWSE_IMAGE) {
+        roleComposable(requiredRole = UserRole.ADMIN, navController = navController, route = Routes.ADMIN_BROWSE_IMAGE) { backStackEntry ->
+            // Photos are read from every campsite and user document.
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry(Routes.ADMIN_GRAPH)
+            }
+            val campsiteViewModel: CampsiteViewModel = viewModel(parent)
+            val userViewModel: UserViewModel = viewModel(parent)
+
+            LaunchedEffect(Unit) {
+                campsiteViewModel.loadAll()
+                userViewModel.loadAll()
+            }
+            ErrorToast(campsiteViewModel)
+            ErrorToast(userViewModel)
+
+            val campsitePhotos = campsiteViewModel.campsites
+                .filter { it.imageUrl.isNotBlank() }
+                .map { UploadedImage(it.id, ImageType.CAMPSITE, it.name.ifBlank { "Unnamed campsite" }, it.imageUrl) }
+            val profilePhotos = userViewModel.users
+                .filter { it.profileImage.isNotBlank() }
+                .map { UploadedImage(it.id, ImageType.PROFILE, it.name.ifBlank { "Unnamed user" }, it.profileImage) }
+
             AdminBrowseImageScreen(
                 onBackClick = {
                     navController.popBackStack()
+                },
+                images = campsitePhotos + profilePhotos,
+                onRemoveClick = { selected ->
+                    // Removing a photo clears it on the campsite or profile it belongs to
+                    selected.forEach { image ->
+                        if (image.type == ImageType.CAMPSITE) {
+                            campsiteViewModel.setImage(image.id, "")
+                        } else {
+                            userViewModel.setProfileImage(image.id, "")
+                        }
+                    }
                 }
             )
         }

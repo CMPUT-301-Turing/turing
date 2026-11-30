@@ -101,7 +101,8 @@ class UserViewModel(
     fun setProfileImage(uid: String, image: String) {
         launchCall {
             repository.setProfileImage(uid, image)
-            user = user?.copy(profileImage = image)
+            if (user?.id == uid) user = user?.copy(profileImage = image)
+            users = users.map { if (it.id == uid) it.copy(profileImage = image) else it }
         }
     }
 

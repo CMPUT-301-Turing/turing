@@ -96,6 +96,16 @@ class CampsiteRepository {
     }
 
     /**
+     * Saves or removes a campsite's photo without touching its other fields.
+     *
+     * @param id the Firestore document id of the campsite
+     * @param image the photo as a Base64 JPEG, or empty to remove it
+     */
+    suspend fun setImage(id: String, image: String) {
+        campsites.document(id).update("imageUrl", image).await()
+    }
+
+    /**
      * Deletes a campsite document without removing its reviews.
      *
      * @param id the Firestore document id of the campsite

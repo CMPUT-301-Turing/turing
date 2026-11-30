@@ -154,6 +154,17 @@ class UserViewModelTest {
     }
 
     @Test
+    fun setProfileImage_adminRemovesOtherUsersPhoto_listUpdated() = runBlocking<Unit> {
+        val bob = User(id = "u2", name = "Bob", profileImage = "abc")
+        doReturn(listOf(alice, bob)).`when`(repository).listAll()
+        viewModel.loadAll()
+
+        viewModel.setProfileImage("u2", "")
+
+        assertEquals("", viewModel.users[1].profileImage) // was "abc"
+    }
+
+    @Test
     fun loadAll_twoUsers_fillsList() = runBlocking<Unit> {
         val bob = User(id = "u2", name = "Bob")
         doReturn(listOf(alice, bob)).`when`(repository).listAll()
