@@ -14,6 +14,7 @@ import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
 import com.turing.campsite.ui.viewmodel.ReservationViewModel
 import com.turing.campsite.ui.viewmodel.NotificationViewModel
+import com.turing.campsite.ui.viewmodel.ReservationMapViewModel
 
 import com.turing.campsite.ui.screens.entrant.EntrantHomeScreen
 import com.turing.campsite.ui.screens.entrant.EntrantCampsiteListScreen
@@ -22,6 +23,7 @@ import com.turing.campsite.ui.screens.entrant.EntrantQRCodeScreen
 import com.turing.campsite.ui.screens.entrant.EntrantNotificationScreen
 import com.turing.campsite.ui.screens.entrant.EntrantAcceptReservationScreen
 import com.turing.campsite.ui.screens.entrant.EntrantCampsiteDetailsScreen
+import com.turing.campsite.ui.screens.entrant.EntrantReservationMapScreen
 
 /**
  * Registers all entrant navigation destinations.
@@ -75,7 +77,27 @@ fun NavGraphBuilder.entrantGraph(
     ) {
         val reservationViewModel: ReservationViewModel = viewModel()
         EntrantCampsiteListScreen(
-            reservationViewModel = reservationViewModel
+            reservationViewModel = reservationViewModel,
+            onMapClick = { navController.navigate(Routes.ENTRANT_RESERVATION_MAP) }
+        )
+    }
+
+    // Full-screen map of the entrant's past and active reservations (no bottom bar).
+    roleComposable(
+        requiredRole = UserRole.ENTRANT,
+        navController = navController,
+        route = Routes.ENTRANT_RESERVATION_MAP
+    ) {
+        val reservationMapViewModel: ReservationMapViewModel = viewModel()
+        ErrorToast(reservationMapViewModel)
+        EntrantReservationMapScreen(
+            viewModel = reservationMapViewModel,
+            onBackClick = { navController.popBackStack() },
+            onCampsiteClick = { campsiteId ->
+                navController.navigate(
+                    "${Routes.ENTRANT_CAMPSITE_DETAILS}/${Uri.encode(campsiteId)}"
+                )
+            }
         )
     }
 
