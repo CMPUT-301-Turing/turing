@@ -4,10 +4,23 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    // Cross-service rules have a two-document lookup limit: actor profile and registry.
+    function activeActor() {
+      return request.auth != null
+        && !firestore.exists(/databases/(default)/documents/deletedUsers/$(request.auth.uid))
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    // A deleting user may finish removing their own files, but cannot upload more.
+    function ownCleanup(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && (!firestore.exists(/databases/(default)/documents/deletedUsers/$(uid))
+            || firestore.get(/databases/(default)/documents/deletedUsers/$(uid)).data.status == 'DELETING');
+    }
+
     // keep uppercase to match User.kt, same check as firestore.rules
     function isAdmin() {
-      return request.auth != null
-        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+      return activeActor()
         && 'ADMIN' in firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.roles;
     }
 
@@ -23,15 +36,17 @@ service firebase.storage {
     }
 
     match /images/profiles/{uid}/{file} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == uid && validPhoto() && uploadedBySelf();
-      allow delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow read: if activeActor() || ownCleanup(uid);
+      allow create: if activeActor() && request.auth.uid == uid && validPhoto() && uploadedBySelf();
+      allow delete: if ownCleanup(uid) || isAdmin();
     }
 
     match /images/campsites/{file} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && validPhoto() && uploadedBySelf();
-      allow delete: if (request.auth != null && resource.metadata.ownerId == request.auth.uid) || isAdmin();
+      allow read: if activeActor()
+        || (resource == null && ownCleanup(request.auth.uid))
+        || ownCleanup(resource.metadata.ownerId);
+      allow create: if activeActor() && validPhoto() && uploadedBySelf();
+      allow delete: if ownCleanup(resource.metadata.ownerId) || isAdmin();
     }
   }
 }

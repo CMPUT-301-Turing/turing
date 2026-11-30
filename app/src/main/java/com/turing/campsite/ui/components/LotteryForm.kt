@@ -1,7 +1,9 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-27.
+ * Scope: Support campsite selection and shared lottery ownership.
+ */
 package com.turing.campsite.ui.components
 
 import android.R
-import android.util.Log
 import java.util.TimeZone
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -109,7 +111,10 @@ fun LotteryForm(
     onSubmitClick: (LotteryFormData) -> Unit,
     initialData: LotteryFormData = LotteryFormData(),
     entrantCount: Int = 0,
-    currentOwnerId: String? = null
+    currentOwnerId: String? = null,
+    isSaving: Boolean = lotteryViewModel.isLoading,
+    errorMessage: String? = lotteryViewModel.errorMessage,
+    canSubmit: Boolean = true
 ) {
     var formData by remember(initialData) {
         mutableStateOf(initialData)
@@ -131,8 +136,9 @@ fun LotteryForm(
                     (formData.numberOfWinners.toIntOrNull()?: 0)> 0 &&
                     (!formData.maximumCapacityEnabled || (formData.lotteryCapacity.toIntOrNull() ?: 0)>=entrantCount)
 
-        LotteryFormMode.MULTI -> availableCampsites.any { campsite ->
-            campsite.id in formData.selectedCampsiteIds
+        LotteryFormMode.MULTI -> {
+            val ownIds = availableCampsites.map { it.id }.toSet()
+            formData.selectedCampsiteIds.intersect(ownIds) != initialData.selectedCampsiteIds.intersect(ownIds)
         }
     }
 
@@ -202,14 +208,20 @@ fun LotteryForm(
                         } else {
                             formData.selectedCampsiteIds + campsiteId
                         }
-                    val updatedOwnerList = (
-                            campsites.filter { it.id in updatedSelectedIds }
-                                .map{it.ownerId}
-                                .filter { it.isNotBlank() && it != currentOwnerId }
+                    // The edit screen may only supply this owner's campsites;
+                    // keep co-owners of selected shared sites not in that list.
+                    val retainedUnknownOwners = if (updatedSelectedIds.any { id -> campsites.none { it.id == id } }) {
+                        initialData.ownersList
+                    } else emptyList()
+                    val updatedOwnerList = (retainedUnknownOwners +
+                            campsites
+                                .filter { it.id in updatedSelectedIds }
+                                .map { it.ownerId }
+                                .filter { it.isNotBlank() && it != initialData.ownerId.ifBlank { ownerId } }
                             ).distinct()
                     formData = formData.copy(
                         selectedCampsiteIds = updatedSelectedIds,
-                        ownersList = updatedOwnerList
+                        ownersList = if (mode == LotteryFormMode.MULTI) initialData.ownersList else updatedOwnerList
                     )
                 }
             )
@@ -296,14 +308,10 @@ fun LotteryForm(
         // Persistent bottom action
         HorizontalDivider(color = CardBorder)
 
+        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
         Button(
-            onClick = {
-                Log.d("Multi_Form", "Save")
-                Log.d("Multi_Form", "Submit enabled: $submit")
-                Log.d("Multi_Form", "Selected ${formData.selectedCampsiteIds}")
-                onSubmitClick(formData)
-            },
-            enabled = submit,
+            onClick = { onSubmitClick(formData) },
+            enabled = submit && canSubmit && !isSaving,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
@@ -374,7 +382,7 @@ private fun LotteryCampsiteSection(
 ) {
     LotterySectionCard(
         title = "Select Campsites",
-        description = "Choose one or more campsites you own."
+        description = "Choose the campsites you own."
     ) {
         campsites.forEach { campsite ->
             val isSelected = campsite.id in selectedIds
@@ -437,7 +445,7 @@ private fun LotteryCampsiteSection(
         }
 
         Text(
-            text = "${selectedIds.size} of ${campsites.size} campsites selected",
+            text = "${selectedIds.size} campsites selected",
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             color = PrimaryColor

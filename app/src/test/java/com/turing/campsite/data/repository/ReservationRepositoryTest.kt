@@ -49,7 +49,7 @@ class ReservationRepositoryTest : FirestoreTestFixture("reservations") {
      * Given a successful write, expects the generated ID to be saved and returned without modifying the input.
      */
     @Test fun addSavesAndReturnsGeneratedIdWithoutMutatingInput() = runBlocking<Unit> {
-        val value = Reservation(id = "previous")
+        val value = Reservation(id = "previous", entrantId = "entrant", campsiteId = "campsite")
         assertEquals("generated", ReservationRepository().add(value))
         assertEquals("previous", value.id)
         verify(generatedDoc).set(value.copy(id = "generated"))
@@ -66,6 +66,7 @@ class ReservationRepositoryTest : FirestoreTestFixture("reservations") {
         doReturn(failed<Void>(failure)).`when`(generatedDoc).set(value.copy(id = "generated"))
         try { ReservationRepository().add(value); fail("Expected write failure") }
         catch (actual: IllegalStateException) { assertSame(failure, actual) }
+        assertEquals("", value.id)
     }
 
     /**

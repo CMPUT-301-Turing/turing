@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
+ * Scope: Load entrant membership for join/leave actions.
+ */
 package com.turing.campsite.ui.viewmodel
 
 import androidx.compose.runtime.getValue
@@ -8,7 +11,6 @@ import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.data.model.LotteryEntry
 import com.turing.campsite.data.model.LotteryStatus
 import com.turing.campsite.data.repository.LotteryRepository
-import kotlinx.coroutines.launch
 
 /**
  * Holds lottery data for the owner lottery screens and the entrant waitlist.
@@ -26,6 +28,9 @@ class LotteryViewModel(
 ) : BaseViewModel() {
 
     var lotteries by mutableStateOf<List<Lottery>>(emptyList())
+        private set
+
+    var multiLotteries by mutableStateOf<List<Lottery>>(emptyList())
         private set
 
     var selectedLottery by mutableStateOf<Lottery?>(null)
@@ -58,27 +63,32 @@ class LotteryViewModel(
      */
     fun loadForOwner(ownerReference: DocumentReference) {
         launchCall {
-            ownerLot = repository.listByOwner(ownerReference.id)
+            ownerLot = repository.listByOwner(ownerReference)
         }
     }
 
-    fun selectWithCampID(campsiteId: String, entrantId: String = "") {
+    fun loadForOwner(ownerId: String) {
+        launchCall {
+            ownerLot = repository.listByOwner(ownerId)
+        }
+    }
+
+    /** Load the linked lottery and, for entrant screens, the user's waitlist membership. */
+    fun selectWithCampID(campsiteId: String, entrantId: String? = null) {
         selectedLottery = null
         entries = emptyList()
         hasJoined = false
-
         launchCall {
             val lottery = repository.findLot(campsiteId)
-            selectedLottery = lottery
-
             if (lottery == null) {
-                entries = emptyList()
-                hasJoined = false
                 errorMessage = "Lottery not found"
-            } else {
+                return@launchCall
+            }
+            if (entrantId != null) {
                 entries = repository.listEntries(lottery.id)
                 hasJoined = entries.any { it.entrantId == entrantId }
             }
+            selectedLottery = lottery
         }
     }
 
@@ -124,8 +134,16 @@ class LotteryViewModel(
             errorMessage = "Lottery needs a name"
             return
         }
-        if(lottery.campsiteID.isEmpty()){
+        if (lottery.campsiteID.isEmpty()) {
             errorMessage = "Must select at least 1 campsite"
+            return
+        }
+        if (lottery.campsiteID.any { it.isBlank() }) {
+            errorMessage = "Campsite IDs cannot be blank"
+            return
+        }
+        if (lottery.campsiteID.distinct().size != lottery.campsiteID.size) {
+            errorMessage = "Select each campsite only once"
             return
         }
         if (lottery.bookingStart == null || lottery.bookingEnd == null){
@@ -165,10 +183,11 @@ class LotteryViewModel(
      * @param lottery the edited lottery; its id must already be set
      */
     fun update(lottery: Lottery, onDone: () -> Unit = {}){
+        if (isLoading) return
+        isLoading = true
         launchCall {
-            repository.update(lottery)
-            lotteries = lotteries.map { if (it.id == lottery.id) lottery else it }
-            if (selectedLottery?.id == lottery.id) selectedLottery = lottery
+            val saved = repository.update(lottery)
+            acceptSavedLottery(saved)
 
 
             onDone()
@@ -230,24 +249,26 @@ class LotteryViewModel(
         }
     }
 
-    fun loadMulti(){
-        launchCall { lotteries = repository.listMultiLotteries() } }
+    fun loadMulti() {
+        multiLotteries = emptyList()
+        launchCall { multiLotteries = repository.listMultiLotteries() }
+    }
 
-    fun updateMulti(lotteryId: String, campsiteIds: List<String>, ownerList: List<String>, onDone: () -> Unit
-    ){
+    fun updateParticipation(lotteryId: String, actorUid: String, desiredOwnedIds: List<String>, onDone: () -> Unit = {}) {
+        if (isLoading) return
+        // Set synchronously so repeated taps cannot enqueue two saves before launch starts.
+        isLoading = true
         launchCall {
-            repository.updateMulti(lotteryId, campsiteIds, ownerList)
-            lotteries = lotteries.map {
-                if (it.id == lotteryId){
-                    it.copy(campsiteID = campsiteIds, ownerList = ownerList)
-                } else{
-                    it
-                }
-            }
-            if(selectedLottery?.id == lotteryId){
-                selectedLottery = selectedLottery?.copy(campsiteID = campsiteIds, ownerList = ownerList)
-            }
+            val saved = repository.updateParticipation(lotteryId, actorUid, desiredOwnedIds)
+            acceptSavedLottery(saved)
             onDone()
         }
+    }
+
+    private fun acceptSavedLottery(saved: Lottery) {
+        lotteries = lotteries.map { if (it.id == saved.id) saved else it }
+        ownerLot = ownerLot.map { if (it.id == saved.id) saved else it }
+        multiLotteries = multiLotteries.map { if (it.id == saved.id) saved else it }
+        if (selectedLottery?.id == saved.id) selectedLottery = saved
     }
 }

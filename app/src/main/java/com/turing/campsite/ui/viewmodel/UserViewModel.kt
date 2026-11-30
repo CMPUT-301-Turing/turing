@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import com.turing.campsite.data.model.User
 import com.turing.campsite.data.repository.ImageStorage
 import com.turing.campsite.data.repository.UserRepository
+import com.turing.campsite.data.service.UserDeletionService
+import kotlinx.coroutines.CancellationException
 
 /**
  * Holds user data for the profile screens and the admin profile list.
@@ -22,13 +24,18 @@ import com.turing.campsite.data.repository.UserRepository
  * @property users every user, filled by loadAll() for the admin screens
  */
 class UserViewModel(
-    private val repository: UserRepository = UserRepository()
+    private val repository: UserRepository = UserRepository(),
+    deletionService: UserDeletionService? = null
 ) : BaseViewModel() {
+    private val deletionService by lazy { deletionService ?: UserDeletionService(users = repository) }
 
     var user by mutableStateOf<User?>(null)
         private set
 
     var users by mutableStateOf<List<User>>(emptyList())
+        private set
+
+    var displayNames by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
     /**
@@ -39,6 +46,23 @@ class UserViewModel(
     fun load(uid: String) {
         launchCall {
             user = repository.get(uid)
+        }
+    }
+
+    /** Loads names for the supplied IDs without reading unrelated profiles. */
+    suspend fun loadDisplayNames(uids: Set<String>) {
+        displayNames = emptyMap()
+        displayNames = buildMap {
+            for (uid in uids) {
+                val name = try {
+                    repository.get(uid)?.name?.trim()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                if (!name.isNullOrEmpty()) put(uid, name)
+            }
         }
     }
 
@@ -123,7 +147,7 @@ class UserViewModel(
      */
     fun delete(uid: String) {
         launchCall {
-            repository.delete(uid)
+            deletionService.delete(uid)
             users = users.filter { it.id != uid }
             if (user?.id == uid) user = null
         }

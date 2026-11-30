@@ -25,26 +25,51 @@ def draw_lotteries(event: scheduler_fn.ScheduledEvent) -> None:
 def draw(transaction, db, lottery_ref) -> None:
     """Picks winnerCount random entrants as WON, the rest LOST, and notifies them.
 
-    Runs in a transaction so a lottery is never drawn twice.
+    Defer during campsite/owner cleanup and exclude unavailable entrants.
+    All eligibility reads precede writes and participate in the transaction,
+    so concurrent deletion causes Firestore to retry against the new state.
     """
     lottery = lottery_ref.get(transaction=transaction).to_dict()
-    if str(lottery.get("status", "")).lower() == "drawn":
+    if lottery is None or str(lottery.get("status", "")).lower() == "drawn":
         return
+    if lottery.get("removingCampsiteIds"):
+        return
+
+    campsite_ids = lottery.get("campsiteID", [])
+    if not campsite_ids:
+        return
+    owners = set(lottery.get("ownerList", []))
+    owners.add(lottery.get("ownerId", ""))
+    for campsite_id in campsite_ids:
+        campsite = db.collection("campsites").document(campsite_id).get(transaction=transaction).to_dict()
+        if campsite is None or "deletion" in campsite:
+            return
+        owners.add(campsite.get("ownerId", ""))
+
+    users = {}
+
+    def active_user(uid):
+        if not uid:
+            return None
+        if uid not in users:
+            blocked = db.collection("deletedUsers").document(uid).get(transaction=transaction).exists
+            users[uid] = (None if blocked else
+                          db.collection("users").document(uid).get(transaction=transaction).to_dict())
+        return users[uid]
+
+    if any(active_user(owner) is None for owner in owners):
+        return
+
     entries = [e for e in lottery_ref.collection("entries").stream(transaction=transaction)
-               if e.to_dict().get("result") == "PENDING"]
-    if not entries:
-        return
+               if e.to_dict().get("result") == "PENDING" and active_user(e.id) is not None]
     random.shuffle(entries)
     winner_count = lottery.get("winnerCount", 0)
-    # Same check as the app: people who turned notifications off get none
-    wants = {e.id: (db.collection("users").document(e.id).get(transaction=transaction).to_dict() or {})
-             .get("notificationsEnabled", True) is not False for e in entries}
 
     name = lottery.get("name") or "the lottery"
     for i, entry in enumerate(entries):
         won = i < winner_count
         transaction.update(entry.reference, {"result": "WON" if won else "LOST"})
-        if wants[entry.id]:
+        if users[entry.id].get("notificationsEnabled", True) is not False:
             note = db.collection("notifications").document()
             transaction.set(note, {
                 "id": note.id,

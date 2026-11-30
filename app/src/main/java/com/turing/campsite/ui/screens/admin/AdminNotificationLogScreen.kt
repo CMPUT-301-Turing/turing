@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
+ * Scope: Campsite cascade integration and required ownerId compatibility updates.
+ */
 package com.turing.campsite.ui.screens.admin
 
 import androidx.compose.foundation.BorderStroke
@@ -79,7 +82,7 @@ private fun getIconForType(type: NotificationType): ImageVector {
         NotificationType.LOTTERY_WON -> Icons.Outlined.EmojiEvents
         NotificationType.LOTTERY_LOST -> Icons.Outlined.Close
         NotificationType.RESERVATION_CONFIRMED -> Icons.Outlined.EventAvailable
-        NotificationType.RESERVATION_CANCELLED -> Icons.Outlined.EventBusy
+        NotificationType.RESERVATION_CANCELLED, NotificationType.CAMPSITE_REMOVED, NotificationType.USER_REMOVED -> Icons.Outlined.EventBusy
         NotificationType.OWNER_MESSAGE -> Icons.Outlined.NotificationsNone
     }
 }
@@ -100,7 +103,8 @@ private fun formatDate(timestamp: Timestamp?): String {
 fun AdminNotificationLogScreen(
     onBackClick: () -> Unit,
     notifications: List<Notification> = emptyList(),
-    status: String? = null
+    status: String? = null,
+    recipientNames: Map<String, String> = emptyMap()
 ) {
     var selectedFilter by remember {
         mutableStateOf(NotificationLogFilter.ALL)
@@ -213,7 +217,9 @@ fun AdminNotificationLogScreen(
                 items = visibleLogs,
                 key = { it.id }
             ) { notification ->
-                NotificationLogEntry(notification)
+                val recipient = recipientNames[notification.toUserId]
+                    ?: notification.toUserId.ifBlank { "Unknown recipient" }
+                NotificationLogEntry(notification, recipient)
             }
 
             item {
@@ -238,7 +244,8 @@ fun AdminNotificationLogScreen(
  */
 @Composable
 private fun NotificationLogEntry(
-    notification: Notification
+    notification: Notification,
+    recipient: String
 ) {
     Row(
         modifier = Modifier
@@ -290,7 +297,7 @@ private fun NotificationLogEntry(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    text = "To: ${notification.toUserId.ifBlank { "Unknown recipient" }}",
+                    text = "To: $recipient",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PrimaryColor

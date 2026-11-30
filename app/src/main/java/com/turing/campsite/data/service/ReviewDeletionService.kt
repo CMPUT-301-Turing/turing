@@ -16,7 +16,7 @@ class ReviewDeletionService(
     suspend fun delete(campsiteId: String, reviewId: String) {
         require(campsiteId.isNotBlank() && reviewId.isNotBlank()) { "Campsite and review IDs are required" }
         val uid = signedInUid() ?: throw SecurityException("Sign in to remove reviews")
-        if (users.get(uid)?.hasRole(UserRole.ADMIN) != true) {
+        if (users.deletionState(uid) != null || users.getForDeletion(uid)?.hasRole(UserRole.ADMIN) != true) {
             throw SecurityException("Only an active administrator can remove reviews")
         }
         campsites.deleteReview(campsiteId, reviewId)

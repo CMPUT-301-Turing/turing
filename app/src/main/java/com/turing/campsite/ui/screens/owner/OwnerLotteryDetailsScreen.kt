@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -57,8 +58,7 @@ private val PendingText = Color(0xFF836A3C)
  * Displays lottery configuration, automatic draw status,
  * and waitlist entrants.
  *
- * Data is currently static.
- * Navigation is handled through callbacks.
+ * Loads the lottery and campsites, then delegates to the stateless overload.
  */
 @Composable
 fun OwnerLotteryDetailsScreen(
@@ -68,18 +68,52 @@ fun OwnerLotteryDetailsScreen(
     onBackClick: () -> Unit,
     onSendNotificationClick: () -> Unit,
     onEditLotteryClick: () -> Unit,
-    onMultiLotteryClick: () -> Unit
+    entrantNames: Map<String, String> = emptyMap(),
+    onMultiLotteryClick: () -> Unit = {},
+    currentOwnerId: String? = null,
+    isLoading: Boolean = false,
+    errorMessage: String? = null
 ) {
     LaunchedEffect (lotteryId){
         lotteryViewModel.select(lotteryId,"")
     }
-    val lottery = lotteryViewModel.selectedLottery
+    val lottery = lotteryViewModel.selectedLottery?.takeIf { it.id == lotteryId }
     LaunchedEffect(lottery?.campsiteID) {
         lottery?.let{
             campsiteViewModel.loadByIds(it.campsiteID)
         }
     }
-    val currentId = LocalCurrentUid.current
+
+    OwnerLotteryDetailsScreen(
+        lottery = lottery,
+        campsites = campsiteViewModel.campsites,
+        entries = lotteryViewModel.entries,
+        entrantNames = entrantNames,
+        onBackClick = onBackClick,
+        onSendNotificationClick = onSendNotificationClick,
+        onEditLotteryClick = onEditLotteryClick,
+        onMultiLotteryClick = onMultiLotteryClick,
+        currentOwnerId = LocalCurrentUid.current,
+        isLoading = lotteryViewModel.isLoading,
+        errorMessage = lotteryViewModel.errorMessage
+    )
+}
+
+/** Displays supplied lottery data without starting repository requests. */
+@Composable
+fun OwnerLotteryDetailsScreen(
+    lottery: Lottery?,
+    campsites: List<Campsite>,
+    entries: List<LotteryEntry>,
+    onBackClick: () -> Unit,
+    onSendNotificationClick: () -> Unit,
+    onEditLotteryClick: () -> Unit,
+    entrantNames: Map<String, String> = emptyMap(),
+    onMultiLotteryClick: () -> Unit = {},
+    currentOwnerId: String? = null,
+    isLoading: Boolean = false,
+    errorMessage: String? = null
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -130,7 +164,7 @@ fun OwnerLotteryDetailsScreen(
                 lottery?.let{
                     LotteryOverviewSection(
                         lottery = it,
-                        campsites = campsiteViewModel.campsites)
+                        campsites = campsites)
                 }
             }
 
@@ -201,7 +235,7 @@ fun OwnerLotteryDetailsScreen(
                         ) {
                             if (lottery!= null) {
                                 if (lottery.capOn) {
-                                    val currentCap = lotteryViewModel.entries.size
+                                    val currentCap = entries.size
                                     val maxCap = lottery.lotteryCap
                                     Text(
                                         text = "$currentCap/$maxCap",
@@ -215,7 +249,7 @@ fun OwnerLotteryDetailsScreen(
                                     )
                                 } else {
                                     Text(
-                                        text = "${lotteryViewModel.entries.size} entrants",
+                                        text = "${entries.size} entrants",
                                         fontSize = 12.sp,
                                         color = PrimaryColor
                                     )
@@ -234,12 +268,16 @@ fun OwnerLotteryDetailsScreen(
 
             // Individual waitlist entrants
             items(
-                items = lotteryViewModel.entries,
+                items = entries,
                 key = { it.id }
             ) { lotteryEntry ->
-                WaitlistEntrantCard(lotteryEntry)
+                WaitlistEntrantCard(lotteryEntry, entrantNames[lotteryEntry.entrantId])
             }
-            if (currentId == lottery?.ownerId) {
+            item {
+                if (isLoading) Text("Loading lottery…")
+                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+            if (!isLoading && !currentOwnerId.isNullOrBlank() && currentOwnerId == lottery?.ownerId && lottery.removingCampsiteIds.isEmpty()) {
                 item {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -264,7 +302,7 @@ fun OwnerLotteryDetailsScreen(
                     }
                 }
             }
-            else{
+            else if (!isLoading && !currentOwnerId.isNullOrBlank() && currentOwnerId != lottery?.ownerId && lottery?.isOwnerParticipationOpen() == true) {
                 item {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -580,8 +618,9 @@ private fun LotterySystemStatusSection(
  * Displays a participant currently on the lottery waitlist.
  */
 @Composable
-private fun WaitlistEntrantCard(
-    entrant: LotteryEntry
+internal fun WaitlistEntrantCard(
+    entrant: LotteryEntry,
+    displayName: String?
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -599,14 +638,14 @@ private fun WaitlistEntrantCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = entrant.entrantId,
+                    text = displayName?.takeIf { it.isNotBlank() } ?: entrant.entrantId,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PrimaryColor
                 )
 
                 Text(
-                    text = "Joined ${entrant.joinedAt}",
+                    text = "Joined ${formatDate(entrant.joinedAt)}",
                     fontSize = 11.sp,
                     color = SecondaryText
                 )
