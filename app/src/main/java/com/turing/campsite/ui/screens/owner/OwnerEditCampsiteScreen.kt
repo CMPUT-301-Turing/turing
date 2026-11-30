@@ -57,7 +57,8 @@ internal fun OwnerEditCampsiteScreen(
                 campsiteRules = campsite.rulesText,
                 cancellationPolicy = campsite.cancellationPolicy,
                 confirmationRequired = campsite.confirmationRequired,
-                isActive = campsite.active
+                isActive = campsite.active,
+                image = campsite.imageUrl
             )
         }
     }
@@ -86,7 +87,8 @@ internal fun OwnerEditCampsiteScreen(
                         rulesText = updatedFormData.campsiteRules,
                         cancellationPolicy = updatedFormData.cancellationPolicy,
                         confirmationRequired = updatedFormData.confirmationRequired,
-                        active = updatedFormData.isActive
+                        active = updatedFormData.isActive,
+                        imageUrl = updatedFormData.image
                     )
                     onUpdate(updatedCampsite)
                 }

@@ -162,7 +162,7 @@ fun OwnerCampsiteFullDetailScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
-                CampsiteCover(campsite.name, campsite.location)
+                CampsiteCover(campsite.name, campsite.location, campsite.imageUrl)
 
                 Column(
                     modifier = Modifier.padding(
