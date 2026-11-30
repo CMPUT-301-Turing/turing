@@ -130,9 +130,8 @@ fun LotteryForm(
                     (formData.numberOfWinners.toIntOrNull()?: 0)> 0 &&
                     (!formData.maximumCapacityEnabled || (formData.lotteryCapacity.toIntOrNull() ?: 0)>=entrantCount)
 
-        LotteryFormMode.MULTI -> campsites.any {
-            it.ownerId == currentOwnerId &&
-                    it.id in formData.selectedCampsiteIds
+        LotteryFormMode.MULTI -> formData.selectedCampsiteIds.any {
+            selectedId -> availableCampsites.any {it.id == selectedId}
         }
     }
 
@@ -203,9 +202,9 @@ fun LotteryForm(
                             formData.selectedCampsiteIds + campsiteId
                         }
                     val updatedOwnerList = (
-                            formData.ownersList + campsites.filter { it.id in updatedSelectedIds }
+                            campsites.filter { it.id in updatedSelectedIds }
                                 .map{it.ownerId}
-                                .filter { it != currentOwnerId }
+                                .filter { it.isNotBlank() && it != currentOwnerId }
                             ).distinct()
                     formData = formData.copy(
                         selectedCampsiteIds = updatedSelectedIds,
