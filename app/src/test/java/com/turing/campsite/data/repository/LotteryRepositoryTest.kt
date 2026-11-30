@@ -104,7 +104,7 @@ class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
      */
     @Test fun listByOwnerMapsIdsAndSkipsNullObjects() = runBlocking<Unit> {
         val query = mock(Query::class.java)
-        val ownerId = mock(DocumentReference::class.java)
+        val ownerId = "owner1"
         doReturn(query).`when`(collection).whereEqualTo("ownerId", ownerId)
         val value = Lottery(id = "stale")
         doReturn(completed(snapshot(row(Lottery::class.java, null), row(Lottery::class.java, value, "canonical")))).`when`(query).get()
@@ -117,7 +117,7 @@ class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
      */
     @Test fun listByOwnerReturnsEmptyList() = runBlocking<Unit> {
         val query = mock(Query::class.java)
-        val ownerId = mock(DocumentReference::class.java)
+        val ownerId = "owner1"
         doReturn(query).`when`(collection).whereEqualTo("ownerId", ownerId)
         doReturn(completed(snapshot())).`when`(query).get()
         assertTrue(LotteryRepository().listByOwner(ownerId).isEmpty())
@@ -127,7 +127,7 @@ class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
      */
     @Test fun listByOwnerPropagatesQueryFailure() = runBlocking<Unit> {
         val query = mock(Query::class.java)
-        val ownerId = mock(DocumentReference::class.java)
+        val ownerId = "owner1"
         doReturn(query).`when`(collection).whereEqualTo("ownerId", ownerId)
         val failure = IllegalStateException("query failed")
         doReturn(failed<QuerySnapshot>(failure)).`when`(query).get()

@@ -6,7 +6,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import com.turing.campsite.data.model.Campsite
+import com.turing.campsite.ui.components.LotteryFormData
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 
 
@@ -65,8 +70,9 @@ class OwnerCreateLotteryScreenTest {
 
 
         //
-        var publishClicked = false
+        var published: LotteryFormData? = null
         val lotteryViewModel = LotteryViewModel()
+        val campsite = Campsite(id = "c1", ownerId = "owner1", name = "Riverbend")
 
 
         composeTestRule.setContent {
@@ -74,7 +80,8 @@ class OwnerCreateLotteryScreenTest {
             OwnerCreateLotteryScreen(
 
                 onBackClick = {},
-                onPublishClick = { publishClicked = true },
+                onPublishClick = { published = it },
+                campsites = listOf(campsite),
                 lotteryViewModel = lotteryViewModel
 
             )
@@ -82,9 +89,25 @@ class OwnerCreateLotteryScreenTest {
         }
 
 
+        composeTestRule.onNodeWithText(campsite.name).performScrollTo().performClick()
         composeTestRule.onNodeWithText("Publish Lottery").performClick()
 
 
-        assertTrue(publishClicked)
+        assertEquals(setOf(campsite.id), published?.selectedCampsiteIds)
+    }
+
+    @Test
+    fun ownerCreateLotteryScreen_withoutSelectedCampsite_doesNotPublish() {
+        var published = false
+        val lotteryViewModel = LotteryViewModel()
+        composeTestRule.setContent {
+            OwnerCreateLotteryScreen(
+                lotteryViewModel = lotteryViewModel,
+                onBackClick = {},
+                onPublishClick = { published = true }
+            )
+        }
+        composeTestRule.onNodeWithText("Publish Lottery").performClick()
+        assertFalse(published)
     }
 }

@@ -9,6 +9,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
 import org.junit.Assert.assertTrue
+import com.turing.campsite.data.model.Campsite
+import com.turing.campsite.ui.components.LotteryFormData
+import org.junit.Assert.assertEquals
 
 /**
  * OwnerEditLotteryScreen UI tests
@@ -35,6 +38,7 @@ class OwnerEditLotteryScreenTest {
         composeTestRule.setContent {
 
             OwnerEditLotteryScreen(
+                currentOwnerId = "owner1",
                 onBackClick = { backClicked = true },
                 lotteryViewModel = lotteryViewModel
             )
@@ -56,16 +60,22 @@ class OwnerEditLotteryScreenTest {
     @Test
     fun ownerEditLotteryScreen_updateButtonClicks() {
 
-        var updateClicked = false
+        var submitted: LotteryFormData? = null
         val lotteryViewModel = LotteryViewModel()
+        val initialData = LotteryFormData(
+            ownerId = "owner1", selectedCampsiteIds = setOf("c1"), numberOfWinners = "2"
+        )
 
 
         composeTestRule.setContent {
 
             OwnerEditLotteryScreen(
+                currentOwnerId = "owner1",
+                campsites = listOf(Campsite(id = "c1", ownerId = "owner1", name = "Riverbend")),
+                initialData = initialData,
                 onBackClick = {},
 
-                onUpdateClick = { updateClicked = true },
+                onUpdateClick = { submitted = it },
                 lotteryViewModel = lotteryViewModel
 
             )
@@ -76,7 +86,7 @@ class OwnerEditLotteryScreenTest {
         composeTestRule.onNodeWithText("Update Lottery").performClick()
 
 
-        assertTrue(updateClicked)
+        assertEquals(initialData, submitted)
     }
 
 
@@ -92,6 +102,7 @@ class OwnerEditLotteryScreenTest {
 
 
             OwnerEditLotteryScreen(
+                currentOwnerId = "owner1",
 
                 onBackClick = {},
                 lotteryViewModel = lotteryViewModel
