@@ -100,6 +100,15 @@ fun CampsiteForm(
     }
 
     val isEditing = mode == CampsiteFormMode.EDIT
+    var validationAttempted by remember(initialData) { mutableStateOf(false) }
+    val validationError = if (isEditing) {
+        when {
+            formData.name.isBlank() -> "Campsite needs a name"
+            (formData.maximumOccupancy.toIntOrNull() ?: 0) <= 0 ->
+                "Maximum occupancy must be a positive whole number"
+            else -> null
+        }
+    } else null
 
     val title = if (isEditing) {
         "Edit Campsite"
@@ -203,6 +212,14 @@ fun CampsiteForm(
 
         // Fixed bottom action buttons
         HorizontalDivider(color = CardBorder)
+        if (validationAttempted && validationError != null) {
+            Text(
+                text = validationError,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                fontSize = 12.sp
+            )
+        }
 
         Row(
             modifier = Modifier
@@ -231,7 +248,10 @@ fun CampsiteForm(
 
             Button(
                 onClick = {
-                    onPrimaryAction(formData)
+                    validationAttempted = true
+                    if (validationError == null) {
+                        onPrimaryAction(formData)
+                    }
                 },
                 modifier = Modifier
                     .weight(1f)

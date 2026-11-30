@@ -1,12 +1,16 @@
 package com.turing.campsite.ui.screens.owner
 
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import com.turing.campsite.data.model.Campsite
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -77,5 +81,37 @@ class OwnerEditCampsiteScreenTest {
 
         composeTestRule.onNodeWithText("Cancel").performClick()
         assertTrue(cancelClicked)
+    }
+
+    @Test
+    fun ownerEditCampsiteScreen_blankName_doesNotSubmit() {
+        var submitted: Campsite? = null
+        composeTestRule.setContent {
+            OwnerEditCampsiteScreen(campsite, onBackClick = {}, onUpdate = { submitted = it })
+        }
+
+        composeTestRule.onNodeWithText(campsite.name).performTextReplacement("   ")
+        composeTestRule.onNodeWithText("Update").performClick()
+        composeTestRule.onNodeWithText("Campsite needs a name").assertIsDisplayed()
+        assertNull(submitted)
+    }
+
+    @Test
+    fun ownerEditCampsiteScreen_invalidOccupancy_requiresCorrection() {
+        var submitted: Campsite? = null
+        composeTestRule.setContent {
+            OwnerEditCampsiteScreen(campsite, onBackClick = {}, onUpdate = { submitted = it })
+        }
+
+        val occupancyField = composeTestRule.onNode(hasSetTextAction() and hasText("people"))
+        for (value in listOf("", "0", "-1", "abc", "2147483648")) {
+            occupancyField.performScrollTo().performTextReplacement(value)
+            composeTestRule.onNodeWithText("Update").performClick()
+            composeTestRule.onNodeWithText("Maximum occupancy must be a positive whole number").assertIsDisplayed()
+            assertNull(submitted)
+        }
+        occupancyField.performTextReplacement("6")
+        composeTestRule.onNodeWithText("Update").performClick()
+        assertEquals(campsite.copy(maxOccupancy = 6), submitted)
     }
 }
