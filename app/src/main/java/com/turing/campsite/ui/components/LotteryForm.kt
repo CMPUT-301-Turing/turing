@@ -1,6 +1,7 @@
 package com.turing.campsite.ui.components
 
 import android.R
+import android.util.Log
 import java.util.TimeZone
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -130,8 +131,8 @@ fun LotteryForm(
                     (formData.numberOfWinners.toIntOrNull()?: 0)> 0 &&
                     (!formData.maximumCapacityEnabled || (formData.lotteryCapacity.toIntOrNull() ?: 0)>=entrantCount)
 
-        LotteryFormMode.MULTI -> formData.selectedCampsiteIds.any {
-            selectedId -> availableCampsites.any {it.id == selectedId}
+        LotteryFormMode.MULTI -> availableCampsites.any { campsite ->
+            campsite.id in formData.selectedCampsiteIds
         }
     }
 
@@ -297,9 +298,10 @@ fun LotteryForm(
 
         Button(
             onClick = {
-                if (submit) {
-                    onSubmitClick(formData)
-                }
+                Log.d("Multi_Form", "Save")
+                Log.d("Multi_Form", "Submit enabled: $submit")
+                Log.d("Multi_Form", "Selected ${formData.selectedCampsiteIds}")
+                onSubmitClick(formData)
             },
             enabled = submit,
             modifier = Modifier

@@ -330,7 +330,7 @@ private fun LotteryOverviewSection(
                     color = ChipBackground
                 ) {
                     Text(
-                        text = "• Active",
+                        text = "• ${lottery.status}",
                         modifier = Modifier.padding(
                             horizontal = 11.dp,
                             vertical = 6.dp
