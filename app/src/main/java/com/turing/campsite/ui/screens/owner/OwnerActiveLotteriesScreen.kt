@@ -37,6 +37,9 @@ import com.turing.campsite.ui.components.LotteryCard
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
 import com.turing.campsite.ui.theme.Fraunces
 
+/**
+ * This screen is for showing an Owner's current active lotteries and allowing them to view details and edit each one
+ */
 @Composable
 fun OwnerActiveLotteriesScreen(
     lotteryViewModel: LotteryViewModel,
