@@ -5,14 +5,10 @@
  */
 package com.turing.campsite.ui.viewmodel
 
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.isActive
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewModelScope
 import com.turing.campsite.data.model.Message
 import com.turing.campsite.data.model.Reservation
 import com.turing.campsite.data.model.ReservationStatus
@@ -20,6 +16,12 @@ import com.turing.campsite.data.repository.CampsiteRepository
 import com.turing.campsite.data.repository.MessageRepository
 import com.turing.campsite.data.repository.ReservationRepository
 import com.turing.campsite.data.repository.UserRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * One reservation chat in the admin message log.
@@ -96,6 +98,9 @@ class MessageViewModel(
         }
     }
 
+    // The live chat that is open, stopped when another chat opens
+    private var chatJob: Job? = null
+
     /**
      * Opens the chat about one reservation for the entrant or the owner.
      *
@@ -112,11 +117,20 @@ class MessageViewModel(
             otherUserName = userRepository.get(otherUserId)?.name.orEmpty()
             campsiteName = campsiteRepository.get(found.campsiteId)?.name.orEmpty()
 
-            // Sent and received come back separately, and a message to
-            // yourself would be in both
-            val sent = repository.listSent(reservationId, uid)
-            val received = repository.listReceived(reservationId, uid)
-            messages = (sent + received).distinctBy { it.id }.sortedBy { it.createdAt }
+            // Keep the chat updated so replies show up without reopening.
+            // Sent and received come separately, and a message to yourself
+            // would be in both
+            chatJob?.cancel()
+            chatJob = viewModelScope.launch {
+                combine(
+                    repository.observeSent(reservationId, uid),
+                    repository.observeReceived(reservationId, uid)
+                ) { sent, received ->
+                    (sent + received).distinctBy { it.id }.sortedBy { it.createdAt }
+                }
+                    .catch { e -> errorMessage = e.message ?: "Something went wrong" }
+                    .collect { messages = it }
+            }
         }
     }
 
@@ -245,7 +259,8 @@ class MessageViewModel(
     fun send(message: Message) {
         launchCall {
             repository.add(message)
-            messages = messages + message
+            // The live chat may already have it
+            messages = (messages + message).distinctBy { it.id }
         }
     }
 }
