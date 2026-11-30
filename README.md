@@ -77,3 +77,19 @@ Open the project in **Android Studio**, sync Gradle, and run
 ---
 
 **Team Turing** — CMPUT 301, University of Alberta
+
+
+
+## AI Use Disclosure
+
+Parts of this project were developed with help from AI tools (Claude, by Anthropic).
+AI was used to:
+
+- Review code and find bugs, including auditing the app against the project's user stories
+- Help debug failing builds and CI tests, and suggest fixes (e.g. updating
+  `OwnerRegisterNewCampsiteScreenTest` after create-mode validation was added)
+- Explain Android, Jetpack Compose, and Firebase concepts and point to documentation
+- Help organize project documentation, such as matching PRs to user stories for the work split
+
+All AI-suggested code and text was reviewed, tested, and edited by team members
+before being committed. Team members are responsible for all submitted work.
