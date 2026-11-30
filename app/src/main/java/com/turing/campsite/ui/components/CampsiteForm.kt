@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.repository.ImageStorage
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
@@ -107,6 +108,7 @@ fun CampsiteForm(
     }
 
     val isEditing = mode == CampsiteFormMode.EDIT
+    val scope = rememberCoroutineScope()
     var validationAttempted by remember(initialData) { mutableStateOf(false) }
     val validationError = if (isEditing) {
         when {
@@ -190,6 +192,9 @@ fun CampsiteForm(
             CampsiteImageSection(
                 image = formData.image,
                 onImageChange = {
+                    // A photo picked earlier in this form and never saved isn't needed any more
+                    val unsaved = formData.image
+                    if (unsaved != initialData.image) scope.launch { ImageStorage.delete(unsaved) }
                     formData = formData.copy(image = it)
                 }
             )
@@ -324,9 +329,10 @@ private fun CampsiteFormSection(
  * Image area.
  *
  * Tapping the empty box or Change Image opens the photo picker. The photo is
- * shrunk and kept in the form until the campsite is saved.
+ * shrunk and uploaded right away, and its link is kept in the form until the
+ * campsite is saved.
  *
- * @param image the photo as a Base64 JPEG, or empty for no photo
+ * @param image the photo's Storage link, or empty for no photo
  * @param onImageChange called with a new photo, or empty to remove it
  */
 @Composable
