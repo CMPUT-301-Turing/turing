@@ -103,7 +103,8 @@ private fun formatDate(timestamp: Timestamp?): String {
 fun AdminNotificationLogScreen(
     onBackClick: () -> Unit,
     notifications: List<Notification> = emptyList(),
-    status: String? = null
+    status: String? = null,
+    recipientNames: Map<String, String> = emptyMap()
 ) {
     var selectedFilter by remember {
         mutableStateOf(NotificationLogFilter.ALL)
@@ -216,7 +217,9 @@ fun AdminNotificationLogScreen(
                 items = visibleLogs,
                 key = { it.id }
             ) { notification ->
-                NotificationLogEntry(notification)
+                val recipient = recipientNames[notification.toUserId]
+                    ?: notification.toUserId.ifBlank { "Unknown recipient" }
+                NotificationLogEntry(notification, recipient)
             }
 
             item {
@@ -241,7 +244,8 @@ fun AdminNotificationLogScreen(
  */
 @Composable
 private fun NotificationLogEntry(
-    notification: Notification
+    notification: Notification,
+    recipient: String
 ) {
     Row(
         modifier = Modifier
@@ -293,7 +297,7 @@ private fun NotificationLogEntry(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    text = "To: ${notification.toUserId.ifBlank { "Unknown recipient" }}",
+                    text = "To: $recipient",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PrimaryColor

@@ -12,6 +12,7 @@ import com.turing.campsite.data.model.User
 import com.turing.campsite.data.repository.ImageStorage
 import com.turing.campsite.data.repository.UserRepository
 import com.turing.campsite.data.service.UserDeletionService
+import kotlinx.coroutines.CancellationException
 
 /**
  * Holds user data for the profile screens and the admin profile list.
@@ -34,6 +35,9 @@ class UserViewModel(
     var users by mutableStateOf<List<User>>(emptyList())
         private set
 
+    var displayNames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
     /**
      * Loads one user's profile into user.
      *
@@ -42,6 +46,23 @@ class UserViewModel(
     fun load(uid: String) {
         launchCall {
             user = repository.get(uid)
+        }
+    }
+
+    /** Loads names for the supplied IDs without reading unrelated profiles. */
+    suspend fun loadDisplayNames(uids: Set<String>) {
+        displayNames = emptyMap()
+        displayNames = buildMap {
+            for (uid in uids) {
+                val name = try {
+                    repository.get(uid)?.name?.trim()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                if (!name.isNullOrEmpty()) put(uid, name)
+            }
         }
     }
 
