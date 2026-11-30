@@ -32,7 +32,7 @@ import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import com.turing.campsite.ui.screens.owner.OwnerHomeScreen
 import com.turing.campsite.ui.screens.owner.OwnerRegisterNewCampsiteScreen
 import com.turing.campsite.ui.screens.owner.OwnerCampsiteFullDetailScreen
-import com.turing.campsite.ui.screens.owner.OwnerCampsiteHistoryScreen
+import com.turing.campsite.ui.screens.owner.OwnerCampsiteHistoryRoute
 import com.turing.campsite.ui.screens.owner.OwnerLotteryDetailsScreen
 import com.turing.campsite.ui.screens.owner.OwnerEditLotteryScreen
 import com.turing.campsite.ui.screens.owner.OwnerCreateLotteryScreen
@@ -43,7 +43,6 @@ import com.turing.campsite.ui.viewmodel.LotteryViewModel
 import com.turing.campsite.ui.viewmodel.MessageViewModel
 import com.turing.campsite.ui.viewmodel.NotificationViewModel
 import com.turing.campsite.ui.viewmodel.ReservationViewModel
-import com.turing.campsite.ui.viewmodel.UserViewModel
 
 import com.turing.campsite.ui.screens.owner.OwnerMessageScreen
 
@@ -183,7 +182,7 @@ fun NavGraphBuilder.ownerGraph(
                     navController.navigate("${Routes.OWNER_LOTTERY_DETAILS}/${Uri.encode(lotteryId)}")
                 },
                 onReservationsClick = {
-                    navController.navigate(Routes.OWNER_CAMPSITE_HISTORY)
+                    navController.navigate("${Routes.OWNER_CAMPSITE_HISTORY}/${Uri.encode(campsiteId)}")
                 },
                 shared,
                 sharedLV,
@@ -192,37 +191,21 @@ fun NavGraphBuilder.ownerGraph(
             )
         }
 
-        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_CAMPSITE_HISTORY) { backStackEntry ->
-            // The campsite opened on the details screen before this one
-            val parent = remember(backStackEntry) {
-                navController.getBackStackEntry("ownerGraph")
-            }
-            val shared: CampsiteViewModel = viewModel(parent)
-            val campsite = shared.selectedCampsite
-            val reservationViewModel: ReservationViewModel = viewModel()
-            val userViewModel: UserViewModel = viewModel()
-            val ownerId = LocalCurrentUid.current
-            LaunchedEffect(ownerId) {
-                if (ownerId.isNotBlank()) {
-                    reservationViewModel.loadForOwner(ownerId)
-                    userViewModel.loadAll()
-                }
-            }
-
-            OwnerCampsiteHistoryScreen(
-                reservationViewModel = reservationViewModel,
-                onBackClick = {
-                    navController.popBackStack()
-                },
+        roleComposable(
+            requiredRole = UserRole.OWNER,
+            navController = navController,
+            route = "${Routes.OWNER_CAMPSITE_HISTORY}/{campsiteId}"
+        ) { entry ->
+            val campsiteId = entry.arguments?.getString("campsiteId").orEmpty()
+            val parent = remember(entry) { navController.getBackStackEntry("ownerGraph") }
+            val campsites: CampsiteViewModel = viewModel(parent)
+            OwnerCampsiteHistoryRoute(
+                campsiteId = campsiteId,
+                campsiteName = campsites.selectedCampsite?.takeIf { it.id == campsiteId }?.name,
+                onBackClick = { navController.popBackStack() },
                 onMessageClick = { reservationId ->
                     navController.navigate("${Routes.OWNER_MESSAGE}/${Uri.encode(reservationId)}")
-                },
-                onRejectClick = { reservationId ->
-                    reservationViewModel.reject(reservationId)
-                },
-                reservations = reservationViewModel.reservations.filter { it.campsiteId == campsite?.id },
-                entrantNames = userViewModel.users.associate { it.id to it.name },
-                campsiteName = campsite?.name.orEmpty()
+                }
             )
         }
 

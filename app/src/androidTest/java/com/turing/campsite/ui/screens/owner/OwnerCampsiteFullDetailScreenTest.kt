@@ -11,7 +11,6 @@ import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertTrue
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.data.model.Lottery
-import org.junit.Assert.assertEquals
 
 
 
@@ -53,7 +52,7 @@ class OwnerCampsiteFullDetailScreenTest {
 
             OwnerCampsiteFullDetailScreen(
                 campsite = testCampsite,
-                lotteries = emptyList(),
+                lotteries = listOf(Lottery(id = "lottery-1", name = "Test lottery")),
 
 
                 onBackClick = { backClicked = true },
@@ -99,7 +98,7 @@ class OwnerCampsiteFullDetailScreenTest {
 
             OwnerCampsiteFullDetailScreen(
                 campsite = testCampsite,
-                lotteries = emptyList(),
+                lotteries = listOf(Lottery(id = "lottery-1", name = "Test lottery")),
                 onBackClick = {},
 
                 onEditClick = { editClicked = true },
@@ -134,7 +133,6 @@ class OwnerCampsiteFullDetailScreenTest {
     {
 
         var clickedLotteryId: String? = null
-        val lottery = Lottery(id = "lottery1", name = "Riverbend Lottery", campsiteID = listOf(testCampsite.id))
 
 
 
@@ -143,7 +141,7 @@ class OwnerCampsiteFullDetailScreenTest {
 
             OwnerCampsiteFullDetailScreen(
                 campsite = testCampsite,
-                lotteries = listOf(lottery),
+                lotteries = listOf(Lottery(id = "lottery-1", name = "Test lottery")),
 
                 onBackClick = {},
                 onEditClick = {},
@@ -159,12 +157,12 @@ class OwnerCampsiteFullDetailScreenTest {
 
 
         // the link is at the bottom of the page, so scroll down to it first
-        composeTestRule.onNodeWithText(lottery.name).performScrollTo()
+        composeTestRule.onNodeWithText("Test lottery").performScrollTo()
 
         // click the button
-        composeTestRule.onNodeWithText(lottery.name).performClick()
+        composeTestRule.onNodeWithText("Test lottery").performClick()
 
         // check if clicked
-        assertEquals(lottery.id, clickedLotteryId)
+        assertTrue(clickedLotteryId == "lottery-1")
     }
 }
