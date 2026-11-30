@@ -43,6 +43,7 @@ import com.turing.campsite.ui.viewmodel.LotteryViewModel
 import com.turing.campsite.ui.viewmodel.MessageViewModel
 import com.turing.campsite.ui.viewmodel.NotificationViewModel
 import com.turing.campsite.ui.viewmodel.ReservationViewModel
+import com.turing.campsite.ui.viewmodel.UserViewModel
 
 import com.turing.campsite.ui.screens.owner.OwnerMessageScreen
 
@@ -224,7 +225,18 @@ fun NavGraphBuilder.ownerGraph(
             val sharedLV: LotteryViewModel = viewModel(parent)
             val shared: CampsiteViewModel = viewModel(parent)
             val ownerId = LocalCurrentUid.current
+            val names: UserViewModel = viewModel(key = "waitlist-names:$ownerId:$lotteryId")
+            val lottery = sharedLV.selectedLottery
+            val canViewNames = ownerId.isNotBlank() && lottery != null && lottery.id == lotteryId &&
+                (lottery.ownerId == ownerId || ownerId in lottery.ownerList)
+            val entrantIds = if (canViewNames) {
+                sharedLV.entries.map { it.entrantId }.filter { it.isNotBlank() }.toSet()
+            } else {
+                emptySet()
+            }
+            LaunchedEffect(names, entrantIds) { names.loadDisplayNames(entrantIds) }
             OwnerLotteryDetailsScreen(
+                entrantNames = names.displayNames,
                 lotteryViewModel = sharedLV,
                 campsiteViewModel = shared,
                 lotteryId = lotteryId,

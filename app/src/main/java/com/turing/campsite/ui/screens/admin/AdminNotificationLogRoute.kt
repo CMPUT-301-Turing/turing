@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.turing.campsite.data.auth.LocalCurrentUid
-import com.turing.campsite.ui.viewmodel.AdminSection6ViewModel
+import com.turing.campsite.ui.viewmodel.AdminNotificationLogViewModel
 
 @Composable
 internal fun AdminNotificationAuditRoute(onBackClick: () -> Unit) {
@@ -14,12 +14,17 @@ internal fun AdminNotificationAuditRoute(onBackClick: () -> Unit) {
         AdminNotificationLogScreen(onBackClick, status = "Sign in as an administrator.")
         return
     }
-    val model: AdminSection6ViewModel = viewModel(key = "notifications:$uid")
+    val model: AdminNotificationLogViewModel = viewModel(key = "notifications:$uid")
     LaunchedEffect(model, uid) { model.loadNotifications(uid) }
     val status = when {
         model.isLoading -> "Loading notifications."
         model.errorMessage != null -> "Could not load notifications. Reopen this screen to retry."
         else -> model.statusMessage
     }
-    AdminNotificationLogScreen(onBackClick, model.notifications, status)
+    AdminNotificationLogScreen(
+        onBackClick = onBackClick,
+        notifications = model.notifications,
+        status = status,
+        recipientNames = model.recipientNames
+    )
 }

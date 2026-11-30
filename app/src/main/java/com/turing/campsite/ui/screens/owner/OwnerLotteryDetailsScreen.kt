@@ -65,7 +65,8 @@ fun OwnerLotteryDetailsScreen(
     lotteryId: String,
     onBackClick: () -> Unit,
     onSendNotificationClick: () -> Unit,
-    onEditLotteryClick: () -> Unit
+    onEditLotteryClick: () -> Unit,
+    entrantNames: Map<String, String> = emptyMap()
 ) {
     LaunchedEffect (lotteryId){
         lotteryViewModel.select(lotteryId,"")
@@ -81,6 +82,7 @@ fun OwnerLotteryDetailsScreen(
         lottery = lottery,
         campsites = campsiteViewModel.campsites,
         entries = lotteryViewModel.entries,
+        entrantNames = entrantNames,
         onBackClick = onBackClick,
         onSendNotificationClick = onSendNotificationClick,
         onEditLotteryClick = onEditLotteryClick
@@ -95,7 +97,8 @@ fun OwnerLotteryDetailsScreen(
     entries: List<LotteryEntry>,
     onBackClick: () -> Unit,
     onSendNotificationClick: () -> Unit,
-    onEditLotteryClick: () -> Unit
+    onEditLotteryClick: () -> Unit,
+    entrantNames: Map<String, String> = emptyMap()
 ) {
     Column(
         modifier = Modifier
@@ -262,7 +265,7 @@ fun OwnerLotteryDetailsScreen(
                 items = entries,
                 key = { it.id }
             ) { lotteryEntry ->
-                WaitlistEntrantCard(lotteryEntry)
+                WaitlistEntrantCard(lotteryEntry, entrantNames[lotteryEntry.entrantId])
             }
             item {
                 Column(
@@ -578,8 +581,9 @@ private fun LotterySystemStatusSection(
  * Displays a participant currently on the lottery waitlist.
  */
 @Composable
-private fun WaitlistEntrantCard(
-    entrant: LotteryEntry
+internal fun WaitlistEntrantCard(
+    entrant: LotteryEntry,
+    displayName: String?
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -597,14 +601,14 @@ private fun WaitlistEntrantCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = entrant.entrantId,
+                    text = displayName?.takeIf { it.isNotBlank() } ?: entrant.entrantId,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PrimaryColor
                 )
 
                 Text(
-                    text = "Joined ${entrant.joinedAt}",
+                    text = "Joined ${formatDate(entrant.joinedAt)}",
                     fontSize = 11.sp,
                     color = SecondaryText
                 )
