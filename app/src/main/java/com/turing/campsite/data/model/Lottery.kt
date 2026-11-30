@@ -53,8 +53,13 @@ data class Lottery(
     var multi: Boolean = false, // for implementation of multiple owners' campsites
     var ownerList: List<String> = emptyList(), // list of the owners with campsites in this lottery
     var waitlist: List<LotteryEntry> = emptyList(), // actual waitlist
-    var createdAt: Timestamp? = null
+    var createdAt: Timestamp? = null,
+    var removingCampsiteIds: List<String> = emptyList()
 ) {
+    /** Owner participation uses the registration window and pauses during deletion. */
+    fun isOwnerParticipationOpen(now: Timestamp = Timestamp.now()): Boolean =
+        multi && removingCampsiteIds.isEmpty() && isRegistrationOpen(now)
+
     /**
      * Checks whether entrants can still join the lottery at a given time.
      *

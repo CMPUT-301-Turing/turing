@@ -304,25 +304,6 @@ class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
     }
 
     /**
-     * Given an existing model ID, expects a full document set using that model.
-     */
-    @Test fun updateReplacesDocument() = runBlocking<Unit> {
-        val value = Lottery(id = "id")
-        LotteryRepository().update(value)
-        verify(doc).set(value)
-    }
-    /**
-     * Given a failed replacement write, expects the same exception to propagate.
-     */
-    @Test fun updatePropagatesFailure() = runBlocking<Unit> {
-        val value = Lottery(id = "id")
-        val failure = IllegalStateException("write failed")
-        doReturn(failed<Void>(failure)).`when`(doc).set(value)
-        try { LotteryRepository().update(value); fail("Expected write failure") }
-        catch (actual: IllegalStateException) { assertSame(failure, actual) }
-    }
-
-    /**
      * For each status, expects an update of the status field using its name in lower case.
      */
     @Test fun setStatusWritesEveryStatusInLowerCase() = runBlocking<Unit> {

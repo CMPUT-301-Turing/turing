@@ -46,6 +46,8 @@ import com.turing.campsite.ui.viewmodel.ReservationViewModel
 import com.turing.campsite.ui.viewmodel.UserViewModel
 
 import com.turing.campsite.ui.screens.owner.OwnerMessageScreen
+import com.turing.campsite.ui.screens.owner.OwnerMultiLotteryScreen
+import com.turing.campsite.ui.screens.owner.OwnerOpenLotteriesScreen
 
 /**
  * Registers all campsite owner navigation destinations.
@@ -86,20 +88,14 @@ fun NavGraphBuilder.ownerGraph(
                 onCreateLotteryClick = {
                     navController.navigate(Routes.OWNER_CREATE_LOTTERY)
                 },
-                //onActiveLotteryClick = {
-                //     navController.navigate(Routes.OWNER_ACTIVE_LOTTERIES)
-
-                // },
-                // onOpenLotteriesClick = {
-                //  navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
                 onActiveLotteryClick = {
                     navController.navigate(Routes.OWNER_ACTIVE_LOTTERIES)
 
                 },
-               // onOpenLotteriesClick = {
-                  //  navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
+                onOpenLotteryClick = {
+                    navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
 
-                //},
+                },
                 onCampsiteClick = { campsiteId: String ->
                     navController.navigate(
                         "${Routes.OWNER_CAMPSITE_FULL_DETAIL}/${
@@ -217,7 +213,7 @@ fun NavGraphBuilder.ownerGraph(
             )
         }
 
-        composable("${Routes.OWNER_LOTTERY_DETAILS}/{lotteryId}") { backStackEntry ->
+        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = "${Routes.OWNER_LOTTERY_DETAILS}/{lotteryId}") { backStackEntry ->
             val lotteryId = backStackEntry.arguments?.getString("lotteryId").orEmpty()
             val parent = remember(backStackEntry) {
                 navController.getBackStackEntry("ownerGraph")
@@ -248,8 +244,10 @@ fun NavGraphBuilder.ownerGraph(
                 },
                 onEditLotteryClick = {
                     navController.navigate("${Routes.OWNER_EDIT_LOTTERY}/${Uri.encode(lotteryId)}")
+                },
+                onMultiLotteryClick = {
+                    navController.navigate("${Routes.OWNER_MULTI_LOTTERIES}/${Uri.encode(lotteryId)}")
                 }
-
             )
         }
 
@@ -353,8 +351,28 @@ fun NavGraphBuilder.ownerGraph(
             )
         }
 
+        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_OPEN_LOTTERIES) { backStackEntry ->
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry("ownerGraph")
+            }
+            val sharedLV: LotteryViewModel = viewModel(parent)
+            val ownerId = LocalCurrentUid.current
+            LaunchedEffect(backStackEntry, ownerId) { sharedLV.loadMulti() }
+            OwnerOpenLotteriesScreen(
+                ownerId = ownerId,
+                lotteryViewModel = sharedLV,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onLotteryClick = { lotteryId: String ->
+                    navController.navigate(
+                        "${Routes.OWNER_LOTTERY_DETAILS}/${Uri.encode(lotteryId)}")
+                }
+            )
+        }
+
         // Edit Lottery
-        composable("${Routes.OWNER_EDIT_LOTTERY}/{lotteryId}") { backStackEntry ->
+        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = "${Routes.OWNER_EDIT_LOTTERY}/{lotteryId}") { backStackEntry ->
             val lotteryId = backStackEntry.arguments?.getString("lotteryId").orEmpty()
             val parent = remember(backStackEntry) {
                 navController.getBackStackEntry("ownerGraph")
@@ -363,13 +381,14 @@ fun NavGraphBuilder.ownerGraph(
             val sharedLV: LotteryViewModel = viewModel(parent)
             val ownerId = LocalCurrentUid.current
 
+            LaunchedEffect(ownerId) { if (ownerId.isNotBlank()) shared.listByOwner(ownerId) }
             LaunchedEffect(lotteryId) {
                 if (lotteryId.isNotBlank()){
                     sharedLV.select(lotteryId, ownerId)
                 }
             }
             val lottery = sharedLV.selectedLottery
-            if (lottery != null && lottery.id == lotteryId) {
+            if (lottery != null && lottery.id == lotteryId && lottery.ownerId == ownerId) {
 
                 OwnerEditLotteryScreen(
                     currentOwnerId = ownerId,
@@ -395,8 +414,46 @@ fun NavGraphBuilder.ownerGraph(
                         }
                     }
                 )
-            } else {
+            } else if (sharedLV.isLoading) {
                 CircularProgressIndicator()
+            } else {
+                androidx.compose.material3.Text(sharedLV.errorMessage ?: "Only the current organizer can edit this lottery")
+            }
+        }
+
+        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = "${Routes.OWNER_MULTI_LOTTERIES}/{lotteryId}") { entry ->
+            val lotteryId = entry.arguments?.getString("lotteryId").orEmpty()
+            val parent = remember(entry) { navController.getBackStackEntry("ownerGraph") }
+            val shared: CampsiteViewModel = viewModel(parent)
+            val sharedLV: LotteryViewModel = viewModel(parent)
+            val ownerId = LocalCurrentUid.current
+            LaunchedEffect(entry, ownerId) {
+                sharedLV.select(lotteryId, ownerId)
+                shared.listByOwner(ownerId)
+            }
+            val lottery = sharedLV.selectedLottery?.takeIf { it.id == lotteryId }
+            if (lottery != null) {
+                OwnerMultiLotteryScreen(
+                    currentOwnerId = ownerId,
+                    initialData = lottery.toLotteryFormData(),
+                    lotteryViewModel = sharedLV,
+                    campsites = shared.ownerCampsites,
+                    isSaving = sharedLV.isLoading || shared.isLoading,
+                    canSubmit = lottery.isOwnerParticipationOpen() && lottery.ownerId != ownerId && shared.errorMessage == null,
+                    errorMessage = sharedLV.errorMessage ?: shared.errorMessage ?: if (!lottery.isOwnerParticipationOpen()) "This lottery is unavailable for participation." else null,
+                    onBackClick = { navController.popBackStack() },
+                    onUpdateClick = { formData ->
+                        val ownIds = shared.ownerCampsites.filter { it.ownerId == ownerId }.map { it.id }.toSet()
+                        sharedLV.updateParticipation(lotteryId, ownerId,
+                            formData.selectedCampsiteIds.filter { it in ownIds }) {
+                            navController.popBackStack()
+                        }
+                    }
+                )
+            } else if (sharedLV.isLoading) {
+                CircularProgressIndicator()
+            } else {
+                androidx.compose.material3.Text(sharedLV.errorMessage ?: "Lottery not found")
             }
         }
 

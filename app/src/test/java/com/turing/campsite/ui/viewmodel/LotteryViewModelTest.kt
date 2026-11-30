@@ -163,6 +163,7 @@ class LotteryViewModelTest {
         viewModel.loadOpen()
         val edited = lottery.copy(winnerCount = 5)
 
+        doReturn(edited).`when`(repository).update(edited)
         viewModel.update(edited)
 
         verify(repository).update(edited)

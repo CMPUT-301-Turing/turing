@@ -4,6 +4,7 @@
 package com.turing.campsite.ui.components
 
 import android.R
+import java.util.TimeZone
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -48,6 +49,12 @@ import java.sql.Time
 import java.util.Date
 import kotlin.time.Clock
 import com.turing.campsite.ui.theme.Fraunces
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -104,7 +111,10 @@ fun LotteryForm(
     onSubmitClick: (LotteryFormData) -> Unit,
     initialData: LotteryFormData = LotteryFormData(),
     entrantCount: Int = 0,
-    currentOwnerId: String? = null
+    currentOwnerId: String? = null,
+    isSaving: Boolean = lotteryViewModel.isLoading,
+    errorMessage: String? = lotteryViewModel.errorMessage,
+    canSubmit: Boolean = true
 ) {
     var formData by remember(initialData) {
         mutableStateOf(initialData)
@@ -113,8 +123,7 @@ fun LotteryForm(
         LotteryFormMode.CREATE -> campsites
         LotteryFormMode.EDIT,
         LotteryFormMode.MULTI -> campsites.filter{ campsite ->
-            campsite.ownerId == currentOwnerId ||
-                    campsite.ownerId in initialData.ownersList
+            campsite.ownerId == currentOwnerId
         }
     }
 
@@ -127,9 +136,9 @@ fun LotteryForm(
                     (formData.numberOfWinners.toIntOrNull()?: 0)> 0 &&
                     (!formData.maximumCapacityEnabled || (formData.lotteryCapacity.toIntOrNull() ?: 0)>=entrantCount)
 
-        LotteryFormMode.MULTI -> campsites.any {
-            it.ownerId == currentOwnerId &&
-                    it.id in formData.selectedCampsiteIds
+        LotteryFormMode.MULTI -> {
+            val ownIds = availableCampsites.map { it.id }.toSet()
+            formData.selectedCampsiteIds.intersect(ownIds) != initialData.selectedCampsiteIds.intersect(ownIds)
         }
     }
 
@@ -208,11 +217,11 @@ fun LotteryForm(
                             campsites
                                 .filter { it.id in updatedSelectedIds }
                                 .map { it.ownerId }
-                                .filter { it != ownerId }
+                                .filter { it.isNotBlank() && it != initialData.ownerId.ifBlank { ownerId } }
                             ).distinct()
                     formData = formData.copy(
                         selectedCampsiteIds = updatedSelectedIds,
-                        ownersList = updatedOwnerList
+                        ownersList = if (mode == LotteryFormMode.MULTI) initialData.ownersList else updatedOwnerList
                     )
                 }
             )
@@ -299,12 +308,10 @@ fun LotteryForm(
         // Persistent bottom action
         HorizontalDivider(color = CardBorder)
 
+        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
         Button(
-            onClick = {
-                if (submit) {
-                    onSubmitClick(formData)
-                }
-            },
+            onClick = { onSubmitClick(formData) },
+            enabled = submit && canSubmit && !isSaving,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
@@ -480,12 +487,43 @@ private fun LotteryDatePeriodSection(
             }
         }
 
+        var showDatePicker by remember { mutableStateOf(false) }
 
+        val start = state.selectedStartDateMillis?.toFormattedDate()
+        val end = state.selectedEndDateMillis?.toFormattedDate()
+        val dateText = when{
+            start == null -> "No dates picked"
+            end == null -> "pick an end date"
+            else -> "${start} - ${end}"
+        }
 
-            DateRangePicker(state = state,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(500.dp))
+        Text(
+            text = dateText
+        )
+
+        OutlinedButton(onClick = {
+            showDatePicker = true
+        }) {
+            Text("Select dates")
+        }
+
+        if (showDatePicker){
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {showDatePicker = false}
+                    ) {
+                        Text("Done")
+                    }
+                }
+            ) {
+                DateRangePicker(state = state,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(500.dp))
+                }
+            }
         }
     }
 
@@ -720,4 +758,11 @@ private fun LotteryNumberInput(
             }
         }
     }
+}
+
+private fun Long.toFormattedDate(): String{
+    val formatter = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    return formatter.format(Date(this))
 }

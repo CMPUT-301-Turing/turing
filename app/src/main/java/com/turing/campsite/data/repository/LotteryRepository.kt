@@ -17,6 +17,7 @@
 
 package com.turing.campsite.data.repository
 
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.Firebase
@@ -47,7 +48,10 @@ data class UserLotteryInfo(
     val participantIds: List<String>
 )
 
-class LotteryRepository {
+class LotteryRepository(
+    private val signedInUid: () -> String? = { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid },
+    private val now: () -> Timestamp = { Timestamp.now() }
+) {
     private val lotteries = FirebaseFirestore.getInstance().collection("lotteries")
 
     private fun entries(lotteryId: String) =
@@ -298,12 +302,89 @@ class LotteryRepository {
     }
 
     /**
-     * Fully replaces an existing lottery document.
+     * Edits organizer settings and own campsites against current transaction state.
      *
      * @param lottery the lottery to save; its id must already be set
      */
-    suspend fun update(lottery: Lottery) {
-        lotteries.document(lottery.id).set(lottery).await()
+    suspend fun update(lottery: Lottery): Lottery =
+        updateOwnedCampsites(lottery.id, requireNotNull(signedInUid()) { "Sign in to edit a lottery" },
+            lottery.campsiteID, edit = lottery)
+
+    /** The only participation write path: inputs describe this actor's desired own sites. */
+    suspend fun updateParticipation(lotteryId: String, actorUid: String, desiredOwnedIds: List<String>): Lottery =
+        updateOwnedCampsites(lotteryId, actorUid, desiredOwnedIds)
+
+    /** Compatibility entry point; a supplied owner list is never authoritative. */
+    @Deprecated("Use updateParticipation with only the actor's desired campsite IDs")
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun updateMulti(lotteryId: String, campsiteIds: List<String>, ownerList: List<String>): Lottery =
+        updateOwnedCampsites(lotteryId, requireNotNull(signedInUid()) { "Sign in to participate" },
+            campsiteIds, completeSelection = true)
+
+    private suspend fun updateOwnedCampsites(
+        lotteryId: String, actorUid: String, desiredIds: List<String>, edit: Lottery? = null,
+        completeSelection: Boolean = false
+    ): Lottery {
+        require(actorUid.isNotBlank() && signedInUid() == actorUid) { "Sign in as the participating owner" }
+        require(desiredIds.all { it.isNotBlank() && '/' !in it } && desiredIds.distinct().size == desiredIds.size) {
+            "Select each valid campsite only once"
+        }
+        val db = FirebaseFirestore.getInstance()
+        val ref = lotteries.document(lotteryId)
+        return db.runTransaction { tx ->
+            val snapshot = tx.get(ref)
+            check(snapshot.exists()) { "Lottery not found; reopen the list" }
+            val current = requireNotNull(snapshot.toObject(Lottery::class.java)).copy(id = lotteryId)
+            check((snapshot.get("removingCampsiteIds") as? List<*>).isNullOrEmpty()) {
+                "Campsite deletion is in progress; reopen the lottery after cleanup"
+            }
+            if (edit == null) {
+                check(current.isOwnerParticipationOpen(now())) { "This lottery is not open for owner participation" }
+            } else {
+                check(current.ownerId == actorUid) { "Only the current organizer can edit lottery settings" }
+            }
+            val currentIds = snapshot.campsiteIds()
+            val siteOwners = (currentIds + desiredIds).distinct().associateWith { id ->
+                val site = tx.get(db.collection("campsites").document(id))
+                check(site.exists() && !site.contains("deletion")) { "A selected campsite was removed or is being deleted; reopen the form" }
+                requireNotNull(site.getString("ownerId")?.takeIf { it.isNotBlank() }) { "Campsite owner is missing" }
+            }
+            (siteOwners.values + actorUid + current.ownerId).distinct().forEach { uid ->
+                check(!tx.get(db.collection("deletedUsers").document(uid)).exists()) {
+                    "A participating account is unavailable; retry after account cleanup"
+                }
+                val user = tx.get(db.collection("users").document(uid))
+                check(user.exists() && (user.get("roles") as? List<*>)?.contains("OWNER") == true) {
+                    "An active campsite owner is required"
+                }
+            }
+            val desiredOwned = if (edit == null && !completeSelection) {
+                require(desiredIds.all { siteOwners[it] == actorUid }) { "You can select only your own campsites" }
+                desiredIds
+            } else {
+                require(desiredIds.all { siteOwners[it] == actorUid || it in currentIds }) { "You cannot add another owner's campsite" }
+                desiredIds.filter { siteOwners[it] == actorUid }
+            }
+            val resultIds = (currentIds.filterNot { siteOwners[it] == actorUid } + desiredOwned).distinct()
+            check(resultIds.isNotEmpty()) { "A lottery must retain at least one campsite" }
+            val owners = resultIds.map { siteOwners.getValue(it) }.distinct()
+            check(current.ownerId in owners) { "The organizer must keep a participating campsite" }
+            val coowners = owners.filterNot { it == current.ownerId }
+            val result = if (edit == null) current.copy(campsiteID = resultIds, ownerList = coowners) else current.copy(
+                campsiteID = resultIds, ownerList = coowners, name = edit.name,
+                registrationStart = edit.registrationStart, registrationEnd = edit.registrationEnd,
+                bookingStart = edit.bookingStart, bookingEnd = edit.bookingEnd,
+                winnerCount = edit.winnerCount, lotteryCap = edit.lotteryCap, capOn = edit.capOn
+            )
+            val changes = mutableMapOf<String, Any?>("campsiteID" to resultIds, "ownerList" to coowners)
+            if (edit != null) changes.putAll(mapOf(
+                "name" to result.name, "registrationStart" to result.registrationStart, "registrationEnd" to result.registrationEnd,
+                "bookingStart" to result.bookingStart, "bookingEnd" to result.bookingEnd,
+                "winnerCount" to result.winnerCount, "lotteryCap" to result.lotteryCap, "capOn" to result.capOn
+            ))
+            tx.update(ref, changes)
+            result
+        }.await()
     }
 
     /**
@@ -528,27 +609,20 @@ class LotteryRepository {
             .await()
     }
 
-    suspend fun updateMulti(
-        lotteryId: String,
-        campsiteIds: List<String>,
-        ownerList: List<String>
-    ){
-        lotteries.document(lotteryId).update(
-            mapOf(
-                "campsiteID" to campsiteIds,
-                "ownerList" to ownerList
-            )
-        ).await()
-    }
-
-    suspend fun listByParticipant(ownerId: String): List<Lottery>{
-        val snapshot = lotteries
-            .whereArrayContains("ownerList", ownerId)
-            .get()
-            .await()
-        return snapshot.documents.mapNotNull { doc ->
-            doc.toObject(Lottery::class.java)?.also{
-                it.id = doc.id
+    suspend fun listMultiLotteries(): List<Lottery> {
+        val documents = lotteries.whereEqualTo("multi", true).get().await().documents
+        val candidates = documents.mapNotNull { doc ->
+            doc.toObject(Lottery::class.java)?.copy(id = doc.id)
+        }.filter { it.isOwnerParticipationOpen(now()) }
+        val db = FirebaseFirestore.getInstance()
+        val availableOwners = mutableMapOf<String, Boolean>()
+        return candidates.filter { lottery ->
+            availableOwners[lottery.ownerId] ?: run {
+                val available = lottery.ownerId.isNotBlank() &&
+                    !db.collection("deletedUsers").document(lottery.ownerId).get().await().exists() &&
+                    db.collection("users").document(lottery.ownerId).get().await().exists()
+                availableOwners[lottery.ownerId] = available
+                available
             }
         }
     }

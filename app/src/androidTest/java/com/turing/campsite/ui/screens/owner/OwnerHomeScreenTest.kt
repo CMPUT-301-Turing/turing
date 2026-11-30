@@ -40,6 +40,7 @@ class OwnerHomeScreenTest {
 
                 onCreateLotteryClick = {},
                 onActiveLotteryClick = {},
+                onOpenLotteryClick = {},
                 onCampsiteClick = {}
             )
 
@@ -75,6 +76,7 @@ class OwnerHomeScreenTest {
 
                 onCreateLotteryClick = { clicked = true },
                 onActiveLotteryClick = {},
+                onOpenLotteryClick = {},
 
                 onCampsiteClick = {}
             )
@@ -110,6 +112,7 @@ class OwnerHomeScreenTest {
                 onRegisterCampsiteClick = {},
                 onCreateLotteryClick = {},
                 onActiveLotteryClick = {},
+                onOpenLotteryClick = {},
                 onCampsiteClick = {}
             )
 
@@ -122,4 +125,15 @@ class OwnerHomeScreenTest {
 
         assertTrue(clicked)
     }
+    @Test fun ownerHomeScreen_openLotteriesClicks() {
+        var clicked = false
+        composeTestRule.setContent {
+            OwnerHomeScreen(campsites = emptyList(), onNotificationsClick = {}, onProfileClick = {},
+                onRegisterCampsiteClick = {}, onCreateLotteryClick = {}, onActiveLotteryClick = {},
+                onOpenLotteryClick = { clicked = true }, onCampsiteClick = {})
+        }
+        composeTestRule.onNodeWithText("Open Lotteries").performClick()
+        assertTrue(clicked)
+    }
+
 }

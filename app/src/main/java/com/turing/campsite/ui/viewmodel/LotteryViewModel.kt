@@ -30,6 +30,9 @@ class LotteryViewModel(
     var lotteries by mutableStateOf<List<Lottery>>(emptyList())
         private set
 
+    var multiLotteries by mutableStateOf<List<Lottery>>(emptyList())
+        private set
+
     var selectedLottery by mutableStateOf<Lottery?>(null)
         private set
 
@@ -180,10 +183,11 @@ class LotteryViewModel(
      * @param lottery the edited lottery; its id must already be set
      */
     fun update(lottery: Lottery, onDone: () -> Unit = {}){
+        if (isLoading) return
+        isLoading = true
         launchCall {
-            repository.update(lottery)
-            lotteries = lotteries.map { if (it.id == lottery.id) lottery else it }
-            if (selectedLottery?.id == lottery.id) selectedLottery = lottery
+            val saved = repository.update(lottery)
+            acceptSavedLottery(saved)
 
 
             onDone()
@@ -245,12 +249,26 @@ class LotteryViewModel(
         }
     }
 
-    /**
-     * Loads the lottery a campsite is listed in.
-     *
-     * @param campsiteId the Firestore document id of the campsite
-     */
-    fun loadLotteryForCampsite(campsiteId: String) {
-        // TODO: not written yet, nothing calls this so far
+    fun loadMulti() {
+        multiLotteries = emptyList()
+        launchCall { multiLotteries = repository.listMultiLotteries() }
+    }
+
+    fun updateParticipation(lotteryId: String, actorUid: String, desiredOwnedIds: List<String>, onDone: () -> Unit = {}) {
+        if (isLoading) return
+        // Set synchronously so repeated taps cannot enqueue two saves before launch starts.
+        isLoading = true
+        launchCall {
+            val saved = repository.updateParticipation(lotteryId, actorUid, desiredOwnedIds)
+            acceptSavedLottery(saved)
+            onDone()
+        }
+    }
+
+    private fun acceptSavedLottery(saved: Lottery) {
+        lotteries = lotteries.map { if (it.id == saved.id) saved else it }
+        ownerLot = ownerLot.map { if (it.id == saved.id) saved else it }
+        multiLotteries = multiLotteries.map { if (it.id == saved.id) saved else it }
+        if (selectedLottery?.id == saved.id) selectedLottery = saved
     }
 }

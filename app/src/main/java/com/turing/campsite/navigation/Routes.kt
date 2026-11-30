@@ -55,5 +55,6 @@ object Routes {
     const val OWNER_NOTIFICATION = "OwnerNotification"
     const val OWNER_ACTIVE_LOTTERIES ="ActiveLotteries"
     const val OWNER_OPEN_LOTTERIES =   "OpenLotteries"
+    const val OWNER_MULTI_LOTTERIES = "OwnerMultiLotteryScreen"
 }
 
