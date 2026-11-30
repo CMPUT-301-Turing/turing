@@ -24,7 +24,7 @@ fun OwnerMultiLotteryScreen(
         campsites = campsites,
         title = "Multi-Owner Lottery",
         description = "Add your campsites to this lottery!",
-        actionLabel = "Multi Lottery",
+        actionLabel = "Save Changes",
         onBackClick = onBackClick,
         onSubmitClick = onUpdateClick,
         initialData = initialData

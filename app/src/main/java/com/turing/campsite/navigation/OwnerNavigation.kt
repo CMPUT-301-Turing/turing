@@ -422,6 +422,11 @@ fun NavGraphBuilder.ownerGraph(
                     sharedLV.select(lotteryId, ownerId)
                 }
             }
+            LaunchedEffect(ownerId) {
+                if(ownerId.isNotBlank()){
+                    shared.listByOwner(ownerId)
+                }
+            }
             val lottery = sharedLV.selectedLottery
             if (lottery != null && lottery.id == lotteryId) {
 

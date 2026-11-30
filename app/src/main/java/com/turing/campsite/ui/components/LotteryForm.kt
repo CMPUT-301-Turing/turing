@@ -203,10 +203,9 @@ fun LotteryForm(
                             formData.selectedCampsiteIds + campsiteId
                         }
                     val updatedOwnerList = (
-                            campsites
-                                .filter { it.id in updatedSelectedIds }
-                                .map { it.ownerId }
-                                .filter { it != ownerId }
+                            formData.ownersList + campsites.filter { it.id in updatedSelectedIds }
+                                .map{it.ownerId}
+                                .filter { it != currentOwnerId }
                             ).distinct()
                     formData = formData.copy(
                         selectedCampsiteIds = updatedSelectedIds,
@@ -303,6 +302,7 @@ fun LotteryForm(
                     onSubmitClick(formData)
                 }
             },
+            enabled = submit,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
