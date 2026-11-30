@@ -33,6 +33,7 @@ Thumbs.db
 functions/venv/
 __pycache__/
 
-# Python sources and bytecode are kept locally only
+# Keep Python verification scripts local; track the required Functions entry point
 *.py
 *.py[cod]
+!/functions/main.py
