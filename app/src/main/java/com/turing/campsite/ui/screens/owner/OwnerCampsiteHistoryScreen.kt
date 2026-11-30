@@ -100,7 +100,9 @@ fun OwnerCampsiteHistoryScreen(
     onBackClick: () -> Unit,
     onMessageClick: (String) -> Unit,
     onRejectClick: (String) -> Unit,
-    reservations: List<Reservation> = sampleReservations,
+
+    reservations: List<Reservation>,
+
     entrantNames: Map<String, String> = emptyMap(),
     campsiteName: String? = null
 ) {
@@ -212,7 +214,7 @@ fun OwnerCampsiteHistoryScreen(
                         onMessageClick(reservation.id)
                     },
                     onRejectClick = {
-                        
+
                         onRejectClick(reservation.id)
                     }
                 )
@@ -343,7 +345,7 @@ private fun OwnerReservationCard(
                     )
 
                     Text(
-                        text = formatDate(reservation.startDate),
+                        text = "${formatDate(reservation.startDate)} - ${formatDate(reservation.endDate)}",
                         fontSize = 11.sp,
                         color = SecondaryText
                     )

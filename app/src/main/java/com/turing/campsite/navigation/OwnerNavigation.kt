@@ -1,4 +1,6 @@
-/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
+
+/*
+ * AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
  * Scope: Role-aware view switching using the signed-in profile and shared navigation guards.
  */
 package com.turing.campsite.navigation
@@ -38,6 +40,8 @@ import com.turing.campsite.ui.viewmodel.MessageViewModel
 import com.turing.campsite.ui.viewmodel.NotificationViewModel
 import com.turing.campsite.ui.viewmodel.ReservationViewModel
 import com.turing.campsite.ui.viewmodel.UserViewModel
+
+import com.turing.campsite.ui.screens.owner.OwnerMessageScreen
 
 /**
  * Registers all campsite owner navigation destinations.
@@ -79,11 +83,11 @@ fun NavGraphBuilder.ownerGraph(
                     navController.navigate(Routes.OWNER_CREATE_LOTTERY)
                 },
                 //onActiveLotteryClick = {
-               //     navController.navigate(Routes.OWNER_ACTIVE_LOTTERIES)
+                //     navController.navigate(Routes.OWNER_ACTIVE_LOTTERIES)
 
-               // },
-               // onOpenLotteriesClick = {
-                  //  navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
+                // },
+                // onOpenLotteriesClick = {
+                //  navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
 
                 //},
                 onCampsiteClick = { campsiteId: String ->
@@ -119,13 +123,6 @@ fun NavGraphBuilder.ownerGraph(
             )
         }
 
-//        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_EDIT_CAMPSITE) {
-//            OwnerEditCampsiteScreen(
-//                onBackClick = {
-//                    navController.popBackStack()
-//                }
-//            )
-//        }
         roleComposable(
             requiredRole = UserRole.OWNER,
             navController = navController,
@@ -156,13 +153,14 @@ fun NavGraphBuilder.ownerGraph(
             }
             val shared: CampsiteViewModel = viewModel(parent)
             val sharedLV: LotteryViewModel = viewModel(parent)
+            val reservationViewModel: ReservationViewModel = viewModel(parent)
 
             OwnerCampsiteFullDetailScreen(
                 onBackClick = {
                     navController.popBackStack()
                 },
                 onEditClick = {
-                    navController.navigate("${Routes.OWNER_EDIT_CAMPSITE}/$campsiteId")
+                    navController.navigate(Routes.OWNER_EDIT_CAMPSITE)
                 },
                 onQRCodeClick = {
                     // Append the campsiteId to the route
@@ -179,6 +177,7 @@ fun NavGraphBuilder.ownerGraph(
                 },
                 shared,
                 sharedLV,
+                reservationViewModel,
                 campsiteId = campsiteId,
             )
         }
@@ -261,57 +260,57 @@ fun NavGraphBuilder.ownerGraph(
                 }
             )
         }
-/**
+        /*
         composable(Routes.OWNER_ACTIVE_LOTTERIES) { backStackEntry ->
-            val parent = remember(backStackEntry) {
-                navController.getBackStackEntry("ownerGraph")
-            }
-            val sharedLV: LotteryViewModel = viewModel(parent)
-            LaunchedEffect(backStackEntry) {
-                val ownerId = TempUser.UID
-                if (ownerId.isNotBlank()){
-                    sharedLV.loadForOwner(Firebase.firestore.collection("users").document(ownerId))
-                }
-            }
-            OwnerActiveLotteriesScreen(
-                sharedLV.
-                lotteryViewModel = sharedLV,
-                onBackClick = {
-                    navController.popBackStack()
-                },
-                onLotteryClick = {
-                    navController.navigate(Routes.OWNER_LOTTERY_DETAILS)
-                }
-            )
+        val parent = remember(backStackEntry) {
+        navController.getBackStackEntry("ownerGraph")
+        }
+        val sharedLV: LotteryViewModel = viewModel(parent)
+        LaunchedEffect(backStackEntry) {
+        val ownerId = TempUser.UID
+        if (ownerId.isNotBlank()){
+        sharedLV.loadForOwner(Firebase.firestore.collection("users").document(ownerId))
+        }
+        }
+        OwnerActiveLotteriesScreen(
+        sharedLV,
+        lotteryViewModel = sharedLV,
+        onBackClick = {
+        navController.popBackStack()
+        },
+        onLotteryClick = {
+        navController.navigate(Routes.OWNER_LOTTERY_DETAILS)
+        }
+        )
         }
 
         // Edit Lottery
         roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_EDIT_LOTTERY) { backStackEntry ->
-            val parent = remember(backStackEntry) {
-                navController.getBackStackEntry("ownerGraph")
-            }
-            val shared: CampsiteViewModel = viewModel(parent)
-            val sharedLV: LotteryViewModel = viewModel(parent)
-
-            OwnerEditLotteryScreen(
-                lotteryViewModel = sharedLV,
-                campsites = shared.ownerCampsites,
-                onBackClick = {
-                    navController.popBackStack()
-                },
-                onUpdateClick = { formData ->
-                    val ownerId = TempUser.UID
-                    if (!shared.isLoading && !sharedLV.isLoading && ownerId.isNotBlank()) {
-                        sharedLV.add(
-                            formData.toLottery(ownerId, sharedLV.campsiteList)
-                        ) {
-                            navController.popBackStack()
-                        }
-                    }
-                }
-            )
+        val parent = remember(backStackEntry) {
+        navController.getBackStackEntry("ownerGraph")
         }
-**/
+        val shared: CampsiteViewModel = viewModel(parent)
+        val sharedLV: LotteryViewModel = viewModel(parent)
+
+        OwnerEditLotteryScreen(
+        lotteryViewModel = sharedLV,
+        campsites = shared.ownerCampsites,
+        onBackClick = {
+        navController.popBackStack()
+        },
+        onUpdateClick = { formData ->
+        val ownerId = TempUser.UID
+        if (!shared.isLoading && !sharedLV.isLoading && ownerId.isNotBlank()) {
+        sharedLV.add(
+        formData.toLottery(ownerId, sharedLV.campsiteList)
+        ) {
+        navController.popBackStack()
+        }
+        }
+        }
+        )
+        }
+        */
         roleComposable(
             requiredRole = UserRole.OWNER,
             navController = navController,

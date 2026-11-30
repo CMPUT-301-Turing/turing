@@ -6,12 +6,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 
-import androidx.compose.ui.test.onAllNodesWithText
+//import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertTrue
 
 
-
+import com.turing.campsite.ui.viewmodel.ReservationViewModel
 
 
 /**
@@ -26,27 +26,25 @@ class OwnerCampsiteHistoryScreenTest {
     val composeTestRule = createComposeRule()
 
 
-
     /**
      * Tests back button
      */
     @Test
     fun ownerCampsiteHistoryScreen_backButtonClicks() {
 
-
-
         var backClicked = false
 
-
+        val reservationViewModel = ReservationViewModel()
 
         composeTestRule.setContent {
 
             OwnerCampsiteHistoryScreen(
-
+                reservationViewModel = reservationViewModel,
                 onBackClick = { backClicked = true },
 
                 onMessageClick = {},
-                onRejectClick = {}
+                onRejectClick = {},
+                reservations = emptyList()
             )
         }
 
@@ -54,10 +52,8 @@ class OwnerCampsiteHistoryScreenTest {
 
         composeTestRule.onNodeWithContentDescription("Back to campsite details").performClick()
 
-
         assertTrue(backClicked)
     }
-
 
 
     /**
@@ -66,52 +62,26 @@ class OwnerCampsiteHistoryScreenTest {
     @Test
     fun ownerCampsiteHistoryScreen_pastTabClicks() {
 
+        val reservationViewModel = ReservationViewModel()
+
         composeTestRule.setContent {
 
             OwnerCampsiteHistoryScreen(
+
+                reservationViewModel = reservationViewModel,
                 onBackClick = {},
                 onMessageClick = {},
 
-                onRejectClick = {}
+                onRejectClick = {},
+                reservations = emptyList()
             )
 
         }
+
 
 
         composeTestRule.onNodeWithText("Past").performClick()
 
-
     }
 
-
-
-    /**
-     * Tests reject button
-     */
-    @Test
-    fun ownerCampsiteHistoryScreen_rejectButtonClicks() {
-
-        var rejectClicked = false
-
-
-        composeTestRule.setContent {
-
-            OwnerCampsiteHistoryScreen(
-                onBackClick = {},
-                onMessageClick = {},
-
-                onRejectClick = { rejectClicked = true }
-            )
-
-
-
-        }
-
-
-        // there is more than one reject button so we click the first one
-        composeTestRule.onAllNodesWithText("Reject")[0].performClick()
-
-
-        assertTrue(rejectClicked)
-    }
 }

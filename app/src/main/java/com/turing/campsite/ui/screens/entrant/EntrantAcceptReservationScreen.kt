@@ -1,6 +1,7 @@
 package com.turing.campsite.ui.screens.entrant
 
 import android.app.DatePickerDialog
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -26,6 +27,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+import com.turing.campsite.ui.viewmodel.LotteryViewModel
+import java.io.File
+
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
+
+
+
+import android.os.Build
+
+
+import com.turing.campsite.data.model.Notification
+import com.turing.campsite.data.model.NotificationType
+import com.turing.campsite.ui.viewmodel.NotificationViewModel
+
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
@@ -36,6 +53,85 @@ fun formatDate(timestamp: Timestamp?): String {
     val formatter = java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
     return formatter.format(timestamp.toDate())
 }
+
+fun exportReservationToCsv(context: android.content.Context, reservation: Reservation) {
+
+    val nameOfTheCsv = "yourReservation_${reservation.id}.csv"
+
+    val theHeader = "ID,Entrant,Owner,Campsite,Start,End,Status\n"
+
+    val theDetailsOftheReservation = "${reservation.id},${reservation.entrantId},${reservation.ownerId},${reservation.campsiteId}," +
+                "${formatDate(reservation.startDate)},${formatDate(reservation.endDate)},${reservation.status}"
+
+    val theFilePutTogether = theHeader + theDetailsOftheReservation
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+    {
+
+        val andTheContentValues = ContentValues().apply{put(MediaStore.MediaColumns.DISPLAY_NAME, nameOfTheCsv)
+            put(MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)}
+
+
+        val theIdentifierOfTheFile = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            andTheContentValues
+        )
+
+
+        // identifier create check
+        if (theIdentifierOfTheFile ==null) {Toast.makeText(context, "identifier error",
+                    Toast.LENGTH_LONG).show()
+
+
+            return
+
+        }
+
+        val resWriteCsv = context.contentResolver.openOutputStream(theIdentifierOfTheFile)
+
+
+        // check for file open
+        if (resWriteCsv == null)
+        {
+            context.contentResolver.delete(theIdentifierOfTheFile, null, null)
+            Toast.makeText(context, "cant open the file in order to write to it", Toast.LENGTH_LONG).show()
+
+
+            return
+
+        }
+
+
+        resWriteCsv.use{it.write(theFilePutTogether.toByteArray())}
+
+        val completedValues = ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING, 0)}
+
+        context.contentResolver.update(theIdentifierOfTheFile, completedValues, null, null)
+    }
+
+
+    else {
+
+
+        val theDownloadsDirectory = Environment.getExternalStoragePublicDirectory(
+            Environment.DIRECTORY_DOWNLOADS)
+
+        // make the folder
+        if (!theDownloadsDirectory.exists()){theDownloadsDirectory.mkdirs() }
+
+
+        val theFileItself = File(theDownloadsDirectory, nameOfTheCsv)
+
+
+        //write
+        theFileItself.writeText(theFilePutTogether)
+    }
+
+    Toast.makeText(context, "Download Completed!", Toast.LENGTH_LONG).show()
+}
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,11 +144,16 @@ fun EntrantAcceptReservationScreen(
     val reservationViewModel: ReservationViewModel = viewModel()
     val campsiteViewModel: CampsiteViewModel = viewModel()
 
+    val notificationViewModel: NotificationViewModel = viewModel()
+
+    val lotteryViewModel: LotteryViewModel = viewModel()
+
     LaunchedEffect(campsiteId) {
         campsiteViewModel.select(campsiteId)
     }
 
     val campsite = campsiteViewModel.selectedCampsite
+    val lottery = lotteryViewModel.selectedLottery
 
     var startDate by remember { mutableStateOf<Timestamp?>(null) }
     var endDate by remember { mutableStateOf<Timestamp?>(null) }
@@ -60,19 +161,38 @@ fun EntrantAcceptReservationScreen(
 
     fun showDatePicker(isStart: Boolean) {
         val calendar = Calendar.getInstance()
-        DatePickerDialog(
+        val theDialog = DatePickerDialog(
             context,
             { _, year, month, day ->
                 val cal = Calendar.getInstance()
                 cal.set(year, month, day, 0, 0, 0)
                 cal.set(Calendar.MILLISECOND, 0)
                 val timestamp = Timestamp(cal.time)
-                if (isStart) startDate = timestamp else endDate = timestamp
+                if (isStart) {
+                    startDate = timestamp
+                    if (endDate != null && endDate!!.toDate().before(timestamp.toDate())) {
+                        endDate = null
+                    }
+                } else {
+                    endDate = timestamp
+                }
             },
             calendar.get(Calendar.YEAR),
             calendar.get(Calendar.MONTH),
             calendar.get(Calendar.DAY_OF_MONTH)
-        ).show()
+        )
+
+        theDialog.datePicker.minDate = lottery?.bookingStart?.toDate()?.time?:System.currentTimeMillis()
+
+        lottery?.bookingEnd?.let{theDialog.datePicker.maxDate =it.toDate().time}
+
+        if (!isStart && startDate != null)
+        {
+            theDialog.datePicker.minDate = startDate!!.toDate().time }
+
+
+
+        theDialog.show()
     }
 
     Column(
@@ -152,6 +272,17 @@ fun EntrantAcceptReservationScreen(
                         lineHeight = 16.sp
                     )
 
+
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+
+                    Text(text = "\nCancellation Policy:\n${campsite.cancellationPolicy}",
+                        fontSize = 12.sp,
+                        color = SecondaryText,
+                        lineHeight = 16.sp
+                    )
+
                     Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(color = CardBorder)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -191,6 +322,19 @@ fun EntrantAcceptReservationScreen(
                         rulesAccepted = rulesAccepted
                     )
                     reservationViewModel.add(newReservation)
+
+                    notificationViewModel.send(
+                        Notification(
+                            toUserId = newReservation.entrantId,
+                            fromUserId = "",
+                            type = NotificationType.RESERVATION_CONFIRMED,
+                            title = "Reservation confirmed",
+                            body = "Your reservation for ${campsite?.name ?: "the campsite"} has been confirmed."
+                        )
+                    )
+
+                    Toast.makeText(context, "Booking Confirmed!", Toast.LENGTH_SHORT).show()
+                    exportReservationToCsv(context, newReservation)
                     navController.popBackStack()
                 }
             },
@@ -203,7 +347,8 @@ fun EntrantAcceptReservationScreen(
         }
 
         OutlinedButton(
-            onClick = { navController.popBackStack() },
+            onClick = {Toast.makeText(context, "Reservation Declined", Toast.LENGTH_SHORT).show()
+                navController.popBackStack() },
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(9.dp),
             border = BorderStroke(1.dp, CardBorder)
