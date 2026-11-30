@@ -446,6 +446,20 @@ fun NavGraphBuilder.ownerGraph(
                                 navController.popBackStack()
                             }
                         }
+                        val currentLottery = sharedLV.selectedLottery
+                        if (
+                            currentLottery != null &&
+                            !shared.isLoading &&
+                            !sharedLV.isLoading &&
+                            ownerId.isNotBlank()
+                        ) {
+                            val updatedLottery = formData.toUpdatedLottery(
+                                existing = currentLottery
+                            )
+                            sharedLV.update(updatedLottery){
+                                navController.popBackStack()
+                            }
+                        }
                     }
                 )
             } else {
