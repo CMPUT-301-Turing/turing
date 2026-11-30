@@ -20,12 +20,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,15 +38,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.google.firebase.Timestamp
 import com.turing.campsite.PrimaryColor
-import com.turing.campsite.data.auth.LocalCurrentUid
+import com.turing.campsite.ui.theme.Fraunces
 import com.turing.campsite.data.model.Reservation
 import com.turing.campsite.data.model.ReservationStatus
-import com.turing.campsite.ui.viewmodel.ReservationViewModel
+import com.turing.campsite.data.model.reservationDayStart
+import com.turing.campsite.data.model.statusForOwnerHistory
 
 import java.text.SimpleDateFormat
 import java.util.Locale
-import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -57,29 +59,7 @@ private val RejectColor = Color(0xFFB45345)
 private val CancelledBackground = Color(0xFFF7E9E5)
 private val CompletedBackground = Color(0xFFE9EBE5)
 
-private enum class ReservationSection(
-    val label: String,
-    val heading: String,
-    val description: String
-) {
-    ACTIVE(
-        label = "Active",
-        heading = "Upcoming stays",
-        description = "Reject cancels the booking and issues a refund to the entrant."
-    ),
-    PAST(
-        label = "Past",
-        heading = "Completed stays",
-        description = "These stays have ended. You can still message each entrant."
-    ),
-    CANCELLED(
-        label = "Cancelled",
-        heading = "Cancelled bookings",
-        description = "These bookings are no longer active. Message entrants for any follow-up."
-    )
-}
-
-private fun formatDate(timestamp: com.google.firebase.Timestamp?): String {
+private fun formatDate(timestamp: Timestamp?): String {
     if (timestamp == null) return "No date"
 
     val date = timestamp.toDate()
@@ -89,43 +69,47 @@ private fun formatDate(timestamp: com.google.firebase.Timestamp?): String {
 }
 
 /**
- * Displays reservations for campsites owned by the user.
- *
- * @param reservations the reservations to list
- * @param entrantNames entrant names by uid, so cards show names instead of uids
- * @param campsiteName the campsite the reservations are for, or null for samples
+ * Displays reservations for campsites owned by the user. The caller supplies the owner-scoped list.
  */
 @Composable
 fun OwnerCampsiteHistoryScreen(
-    reservationViewModel: ReservationViewModel,
     onBackClick: () -> Unit,
     onMessageClick: (String) -> Unit,
     onRejectClick: (String) -> Unit,
-
     reservations: List<Reservation>,
-
-    entrantNames: Map<String, String> = emptyMap(),
-    campsiteName: String? = null
+    isLoading: Boolean = false,
+    statusMessage: String? = null,
+    campsiteName: String? = null,
+    entrantNames: Map<String, String> = emptyMap()
 ) {
     var selectedSection by rememberSaveable {
-        mutableStateOf(ReservationSection.ACTIVE)
+        mutableStateOf(OwnerReservationTab.ACTIVE)
     }
 
-    val currentOwnerId = LocalCurrentUid.current
-
-    LaunchedEffect(currentOwnerId) {
-        if (currentOwnerId.isNotEmpty()) {
-            reservationViewModel.loadForOwner(currentOwnerId)
-        }
+    var pendingRejectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    val dayStart = reservationDayStart()
+    val pendingRejection = reservations.firstOrNull {
+        it.id == pendingRejectionId && it.statusForOwnerHistory(dayStart) == ReservationStatus.ACTIVE
     }
 
-    val visibleReservations = reservations.filter {
-        when (selectedSection) {
-            ReservationSection.ACTIVE -> it.status == ReservationStatus.ACTIVE
-            ReservationSection.PAST -> it.status == ReservationStatus.COMPLETED
-            ReservationSection.CANCELLED -> it.status == ReservationStatus.CANCELLED || it.status == ReservationStatus.REJECTED
-        }
+    if (pendingRejection != null && !isLoading) {
+        AlertDialog(
+            onDismissRequest = { pendingRejectionId = null },
+            title = { Text("Reject reservation?") },
+            text = { Text("This booking will no longer be active.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRejectionId = null
+                    onRejectClick(pendingRejection.id)
+                }) { Text("Reject reservation") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRejectionId = null }) { Text("Keep booking") }
+            }
+        )
     }
+
+    val visibleReservations = selectedSection.select(reservations, dayStart)
 
     Column(
         modifier = Modifier
@@ -133,6 +117,7 @@ fun OwnerCampsiteHistoryScreen(
             .background(PageBackground)
             .padding(horizontal = 20.dp, vertical = 20.dp)
     ) {
+        // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -152,7 +137,7 @@ fun OwnerCampsiteHistoryScreen(
             Spacer(modifier = Modifier.width(8.dp))
 
             Text(
-                text = "Campsite Details",
+                text = "Reservations",
                 fontSize = 22.sp,
                 fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
@@ -162,6 +147,7 @@ fun OwnerCampsiteHistoryScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        // Reservation category tabs
         ReservationSectionTabs(
             selectedSection = selectedSection,
             onSectionSelected = {
@@ -171,6 +157,7 @@ fun OwnerCampsiteHistoryScreen(
 
         Spacer(modifier = Modifier.height(22.dp))
 
+        // Section heading and booking count
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -184,7 +171,7 @@ fun OwnerCampsiteHistoryScreen(
             )
 
             Text(
-                text = "${visibleReservations.size} bookings",
+                text = if (isLoading) "Loading…" else "${visibleReservations.size} bookings",
                 fontSize = 11.sp,
                 color = SecondaryText
             )
@@ -193,32 +180,45 @@ fun OwnerCampsiteHistoryScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = campsiteName ?: "All campsites · As of 20 Oct 2026",
+            text = campsiteName ?: "Selected campsite",
             fontSize = 11.sp,
             color = SecondaryText
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        if (statusMessage != null) {
+            Text(text = statusMessage, color = RejectColor, fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        // Filtered reservation list
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (visibleReservations.isEmpty() && !isLoading && statusMessage == null) {
+                item {
+                    Text(text = "No bookings in this tab.", color = SecondaryText)
+                }
+            }
+
             items(
                 items = visibleReservations,
                 key = { it.id }
             ) { reservation ->
                 OwnerReservationCard(
                     reservation = reservation,
-                    entrantName = entrantNames[reservation.entrantId] ?: reservation.entrantId,
-                    campsiteName = campsiteName ?: reservation.campsiteId,
+                    entrantName = entrantNames[reservation.entrantId]?.takeIf { it.isNotBlank() },
+                    campsiteName = campsiteName,
+                    status = reservation.statusForOwnerHistory(dayStart),
                     onMessageClick = {
                         onMessageClick(reservation.id)
                     },
                     onRejectClick = {
-
-                        onRejectClick(reservation.id)
-                    }
+                        pendingRejectionId = reservation.id
+                    },
+                    canReject = !isLoading && reservation.id.isNotBlank()
                 )
             }
 
@@ -253,16 +253,19 @@ fun OwnerCampsiteHistoryScreen(
     }
 }
 
+/**
+ * Tabs for switching between reservation states.
+ */
 @Composable
 private fun ReservationSectionTabs(
-    selectedSection: ReservationSection,
-    onSectionSelected: (ReservationSection) -> Unit
+    selectedSection: OwnerReservationTab,
+    onSectionSelected: (OwnerReservationTab) -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ReservationSection.entries.forEach { section ->
+        OwnerReservationTab.entries.forEach { section ->
             val selected = selectedSection == section
 
             Surface(
@@ -306,13 +309,18 @@ private fun ReservationSectionTabs(
     }
 }
 
+/**
+ * Displays a reservation for the campsite owner.
+ */
 @Composable
 private fun OwnerReservationCard(
     reservation: Reservation,
-    entrantName: String,
-    campsiteName: String,
+    entrantName: String?,
+    campsiteName: String?,
+    status: ReservationStatus,
     onMessageClick: () -> Unit,
-    onRejectClick: () -> Unit
+    onRejectClick: () -> Unit,
+    canReject: Boolean
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -334,14 +342,15 @@ private fun OwnerReservationCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = entrantName,
+                        text = entrantName ?: reservation.entrantId,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = PrimaryColor
                     )
 
                     Text(
-                        text = campsiteName,
+                        text = campsiteName ?: reservation.campsiteId.takeIf { it.isNotBlank() }
+                            ?.let { "Campsite ref: $it" } ?: "Campsite unavailable",
                         fontSize = 12.sp,
                         color = PrimaryColor
                     )
@@ -353,7 +362,7 @@ private fun OwnerReservationCard(
                     )
                 }
 
-                ReservationStatusBadge(reservation.status)
+                ReservationStatusBadge(status)
             }
 
             Surface(
@@ -363,6 +372,7 @@ private fun OwnerReservationCard(
                 color = CardBorder
             ) {}
 
+            // Reservation actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -375,7 +385,7 @@ private fun OwnerReservationCard(
                 )
 
 
-                if (reservation.status == ReservationStatus.ACTIVE) {
+                if (canReject && status == ReservationStatus.ACTIVE) {
                     ReservationActionButton(
                         label = "Reject",
                         icon = Icons.Outlined.Close,
@@ -389,6 +399,9 @@ private fun OwnerReservationCard(
     }
 }
 
+/**
+ * Displays the reservation status badge.
+ */
 @Composable
 private fun ReservationStatusBadge(
     status: ReservationStatus
@@ -408,7 +421,7 @@ private fun ReservationStatusBadge(
             backgroundColor = CompletedBackground
             textColor = PrimaryColor
         }
-        else -> {
+        else -> { // CANCELLED or REJECTED
             label = "Cancelled"
             backgroundColor = CancelledBackground
             textColor = RejectColor
@@ -432,6 +445,9 @@ private fun ReservationStatusBadge(
     }
 }
 
+/**
+ * Shared action button within a reservation card.
+ */
 @Composable
 private fun ReservationActionButton(
     label: String,
