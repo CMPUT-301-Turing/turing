@@ -70,6 +70,35 @@ service cloud.firestore {
     function lotteryRemovals(data) {
       return data.get('removingCampsiteIds', []);
     }
+    // Organizers may edit their own links, retaining existing shared campsites.
+    // Foreign campsites cannot be added without their owner's participation.
+    function validLotteryMembershipSite(id, site, previous) {
+      return id is string && id.size() > 0 && id.matches('^[^/]+$')
+        && !('deletion' in site) && unblocked(site.ownerId)
+        && (id in previous || site.ownerId == request.auth.uid);
+    }
+    function validLotteryMembershipEdit() {
+      let previous = lotteryCampsites(resource.data);
+      let next = lotteryCampsites(request.resource.data);
+      let a = get(/databases/$(database)/documents/campsites/$(next[0])).data;
+      let b = next.size() > 1 ? get(/databases/$(database)/documents/campsites/$(next[1])).data : a;
+      let c = next.size() > 2 ? get(/databases/$(database)/documents/campsites/$(next[2])).data : a;
+      let d = next.size() > 3 ? get(/databases/$(database)/documents/campsites/$(next[3])).data : a;
+      let e = next.size() > 4 ? get(/databases/$(database)/documents/campsites/$(next[4])).data : a;
+      let owners = [a.ownerId, b.ownerId, c.ownerId, d.ownerId, e.ownerId].removeAll([resource.data.ownerId]).toSet();
+      let listed = request.resource.data.get('ownerList', []);
+      return request.auth.uid == resource.data.ownerId
+        && lotteryRemovals(resource.data) == []
+        && next is list && next.size() >= 1 && next.size() <= 5
+        && next.toSet().size() == next.size()
+        && validLotteryMembershipSite(next[0], a, previous)
+        && (next.size() < 2 || validLotteryMembershipSite(next[1], b, previous))
+        && (next.size() < 3 || validLotteryMembershipSite(next[2], c, previous))
+        && (next.size() < 4 || validLotteryMembershipSite(next[3], d, previous))
+        && (next.size() < 5 || validLotteryMembershipSite(next[4], e, previous))
+        && listed is list && listed.toSet().size() == listed.size()
+        && listed.removeAll([resource.data.ownerId]).toSet() == owners;
+    }
     function lotteryAvailable(id) {
       let path = /databases/$(database)/documents/lotteries/$(id);
       let data = get(path).data;
@@ -314,16 +343,18 @@ service cloud.firestore {
         && request.resource.data.get('ownerList', []).removeAll([request.auth.uid]) == [];
       allow update: if readActor() && (
         request.resource.data == resource.data
-        || canStartLotteryRemoval() || canDetachCampsite(id)
-        || validUserOwnershipRemoval(id) || validEmbeddedUserRemoval('waitlist', id) || validEmbeddedUserRemoval('lotteryList', id)
         || (activeActor() && (resource.data.ownerId == request.auth.uid || isAdmin())
             && unblocked(resource.data.ownerId)
             && request.resource.data.ownerId == resource.data.ownerId
-            && request.resource.data.campsiteID == resource.data.campsiteID
-            && request.resource.data.get('ownerList', []) == resource.data.get('ownerList', [])
             && request.resource.data.get('waitlist', []) == resource.data.get('waitlist', [])
             && request.resource.data.get('lotteryList', []) == resource.data.get('lotteryList', [])
-            && lotteryRemovals(request.resource.data) == lotteryRemovals(resource.data) && lotteryAvailable(id)));
+            && lotteryRemovals(request.resource.data) == lotteryRemovals(resource.data)
+            && ((request.resource.data.campsiteID == resource.data.campsiteID
+                  && request.resource.data.get('ownerList', []) == resource.data.get('ownerList', [])
+                  && lotteryAvailable(id))
+                || validLotteryMembershipEdit()))
+        || canStartLotteryRemoval() || canDetachCampsite(id)
+        || validUserOwnershipRemoval(id) || validEmbeddedUserRemoval('waitlist', id) || validEmbeddedUserRemoval('lotteryList', id));
       allow delete: if emptyUserLotteryCleanup(resource.data)
         || (soleLotteryCleanup(resource.data)
           && get(/databases/$(database)/documents/campsites/$(lotteryCampsites(resource.data)[0])).data.deletion.lotteryIds.hasAny([id]));

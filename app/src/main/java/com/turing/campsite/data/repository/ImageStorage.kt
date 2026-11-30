@@ -8,6 +8,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
+import com.google.firebase.storage.StorageException
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
@@ -71,5 +72,33 @@ object ImageStorage {
         if (!isStored(image)) return
         runCatching { FirebaseStorage.getInstance().getReferenceFromUrl(image).delete().await() }
             .onFailure { Log.w("ImageStorage", "Could not delete an old photo", it) }
+    }
+
+    suspend fun deleteProfileForDeletion(uid: String, image: String) {
+        deleteOwnedForDeletion(image, uid, "images/profiles/$uid/")
+    }
+
+    suspend fun deleteCampsiteForDeletion(ownerId: String, image: String) {
+        deleteOwnedForDeletion(image, ownerId, "images/campsites/")
+    }
+
+    /** Keep the Firestore reference until deletion succeeds; missing files make retries safe. */
+    private suspend fun deleteOwnedForDeletion(image: String, ownerId: String, prefix: String) {
+        if (!isStored(image)) return
+        val reference = try {
+            FirebaseStorage.getInstance().getReferenceFromUrl(image)
+        } catch (_: IllegalArgumentException) {
+            // An external or malformed link does not identify an upload in this bucket.
+            return
+        }
+        if (!reference.path.trimStart('/').startsWith(prefix)) return
+        try {
+            val metadata = reference.metadata.await()
+            // A copied URL must never authorize deleting another person's upload.
+            if (metadata.getCustomMetadata("ownerId") != ownerId) return
+            reference.delete().await()
+        } catch (failure: StorageException) {
+            if (failure.errorCode != StorageException.ERROR_OBJECT_NOT_FOUND) throw failure
+        }
     }
 }

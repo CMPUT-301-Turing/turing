@@ -47,13 +47,14 @@ class UserDeletionService(
     private val notifications: NotificationRepository = NotificationRepository(),
     campsiteDeletion: CampsiteDeletionService? = null,
     private val notifier: UserRemovalNotifier = FirestoreUserRemovalNotifier(),
+    private val photos: DeletionPhotoCleaner = FirebaseDeletionPhotoCleaner,
     private val signedInUid: () -> String? = { FirebaseAuth.getInstance().currentUser?.uid },
     private val chooseOwner: (List<String>) -> String = { it.random() }
 ) {
     private val campsiteDeletion by lazy {
         campsiteDeletion ?: CampsiteDeletionService(campsiteRepository = campsites,
             lotteryRepository = lotteries, reservationRepository = reservations,
-            messageRepository = messages, userRepository = users, signedInUid = signedInUid)
+            messageRepository = messages, userRepository = users, photos = photos, signedInUid = signedInUid)
     }
 
     suspend fun delete(uid: String): UserDeletionResult {
@@ -131,6 +132,7 @@ class UserDeletionService(
             messages.deleteForUser(uid)
             notifications.deleteForUser(uid)
             notifier.notify(uid, plan)
+            photos.deleteProfile(uid, target.profileImage)
             users.finishDeletion(uid)
             return UserDeletionResult.ProfileRemoved
         } catch (cancelled: CancellationException) {

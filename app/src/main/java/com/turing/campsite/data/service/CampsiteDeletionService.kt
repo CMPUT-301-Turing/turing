@@ -55,6 +55,7 @@ class CampsiteDeletionService(
     private val messageRepository: MessageRepository = MessageRepository(),
     private val userRepository: UserRepository = UserRepository(),
     private val notifier: CampsiteRemovalNotifier = FirestoreCampsiteRemovalNotifier(),
+    private val photos: DeletionPhotoCleaner = FirebaseDeletionPhotoCleaner,
     private val signedInUid: () -> String? = { FirebaseAuth.getInstance().currentUser?.uid }
 ) {
     /** Normal dependencies are cleaned up, never treated as reasons to block deletion. */
@@ -105,6 +106,7 @@ class CampsiteDeletionService(
             }
             notifier.notify(campsite, plan.recipientIds, actorId)
             campsiteRepository.deleteReviews(campsiteId)
+            photos.deleteCampsite(campsite.ownerId, campsite.imageUrl)
             campsiteRepository.delete(campsiteId)
             return CampsiteDeletionResult.Deleted
         } catch (cancelled: CancellationException) {

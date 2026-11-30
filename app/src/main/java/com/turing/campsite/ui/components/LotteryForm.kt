@@ -201,7 +201,12 @@ fun LotteryForm(
                         } else {
                             formData.selectedCampsiteIds
                         }
-                    val updatedOwnerList = (
+                    // The edit screen may only supply this owner's campsites;
+                    // keep co-owners of selected shared sites not in that list.
+                    val retainedUnknownOwners = if (updatedSelectedIds.any { id -> campsites.none { it.id == id } }) {
+                        initialData.ownersList
+                    } else emptyList()
+                    val updatedOwnerList = (retainedUnknownOwners +
                             campsites
                                 .filter { it.id in updatedSelectedIds }
                                 .map { it.ownerId }

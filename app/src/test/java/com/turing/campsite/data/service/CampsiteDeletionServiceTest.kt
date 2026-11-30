@@ -19,6 +19,7 @@ class CampsiteDeletionServiceTest {
     private val messages = mock(MessageRepository::class.java)
     private val users = mock(UserRepository::class.java)
     private val notifier = mock(CampsiteRemovalNotifier::class.java)
+    private val photos = mock(DeletionPhotoCleaner::class.java)
     private val campsite = Campsite(id = "site", ownerId = "owner", name = "Pinewood")
     private val lottery = CampsiteLotteryLink("lottery", listOf("site"))
     private val reservation = Reservation(id = "reservation", campsiteId = "site", entrantId = "entrant")
@@ -26,7 +27,7 @@ class CampsiteDeletionServiceTest {
     private lateinit var service: CampsiteDeletionService
 
     @Before fun setUp() = runBlocking<Unit> {
-        service = CampsiteDeletionService(campsites, lotteries, reservations, messages, users, notifier) { "owner" }
+        service = CampsiteDeletionService(campsites, lotteries, reservations, messages, users, notifier, photos) { "owner" }
         doReturn(User(id = "owner")).`when`(users).get("owner")
         doReturn(campsite).`when`(campsites).get("site")
         doReturn(null).`when`(campsites).beginDeletion("site")
@@ -46,7 +47,7 @@ class CampsiteDeletionServiceTest {
         doReturn(adminPlan).`when`(campsites)
             .captureDeletionRecipients("site", adminPlan.recipientIds, adminPlan.lotteryIds)
         assertEquals(CampsiteDeletionResult.Deleted, service.delete("site"))
-        val ordered = inOrder(campsites, reservations, messages, lotteries, notifier)
+        val ordered = inOrder(campsites, reservations, messages, lotteries, notifier, photos)
         ordered.verify(campsites).beginDeletion("site")
         ordered.verify(lotteries).beginCampsiteRemoval("lottery", "site")
         ordered.verify(campsites).captureDeletionRecipients("site", adminPlan.recipientIds, adminPlan.lotteryIds)
@@ -57,6 +58,7 @@ class CampsiteDeletionServiceTest {
         ordered.verify(lotteries).deleteForCampsiteRemoval("lottery", "site")
         ordered.verify(notifier).notify(campsite, adminPlan.recipientIds, "owner")
         ordered.verify(campsites).deleteReviews("site")
+        ordered.verify(photos).deleteCampsite(campsite.ownerId, campsite.imageUrl)
         ordered.verify(campsites).delete("site")
         verify(reservations, times(1)).delete("reservation")
     }
@@ -122,5 +124,23 @@ class CampsiteDeletionServiceTest {
         verify(lotteries, never()).deleteEntries("lottery")
         verify(notifier, times(2)).notify(campsite, plan.recipientIds, "owner")
         verify(campsites).delete("site")
+    }
+
+    @Test fun photoFailure_keepsParentAndRetryDeletesPhotoBeforeParent() = runBlocking<Unit> {
+        campsite.imageUrl = "https://firebasestorage.googleapis.com/photo"
+        doReturn(plan).`when`(campsites).beginDeletion("site")
+        doThrow(IllegalStateException("Storage unavailable")).doReturn(Unit)
+            .`when`(photos).deleteCampsite("owner", campsite.imageUrl)
+        try {
+            service.delete("site")
+            fail("Expected retryable cleanup failure")
+        } catch (failure: IllegalStateException) {
+            assertEquals("Storage unavailable", failure.cause?.message)
+        }
+        verify(campsites, never()).delete("site")
+        assertEquals(CampsiteDeletionResult.Deleted, service.delete("site"))
+        val ordered = inOrder(photos, campsites)
+        ordered.verify(photos, times(2)).deleteCampsite("owner", campsite.imageUrl)
+        ordered.verify(campsites).delete("site")
     }
 }
