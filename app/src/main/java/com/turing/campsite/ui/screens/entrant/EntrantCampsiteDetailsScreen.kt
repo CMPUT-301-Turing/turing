@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -181,7 +182,8 @@ fun EntrantCampsiteDetailsScreen(
                 },
                 selected = campsite,
                 selectedlot = currentLot,
-                entryResult = currentEntry?.result
+                entryResult = currentEntry?.result,
+                onLeaveClick = { currentLot?.let { lotteryViewModel.leave(it.id, currentEntrantId) } }
             )
         }
     }
@@ -296,7 +298,8 @@ private fun EntrantLotterySection(
     onEnterLotteryClick: () -> Unit,
     selected: Campsite?,
     selectedlot: Lottery?,
-    entryResult: EntryResult?
+    entryResult: EntryResult?,
+    onLeaveClick: () -> Unit
 ) {
     val lotteryIsOpen = selectedlot?.isRegistrationOpen() == true
     val hasWon = entryResult == EntryResult.WON
@@ -405,6 +408,17 @@ private fun EntrantLotterySection(
                     contentDescription = null,
                     modifier = Modifier.size(19.dp)
                 )
+            }
+
+            // Entrants can leave the waitlist until registration closes (US 01.02.02)
+            if (entryResult == EntryResult.PENDING && lotteryIsOpen) {
+                OutlinedButton(
+                    onClick = onLeaveClick,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(9.dp)
+                ) {
+                    Text("Leave waitlist", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryColor)
+                }
             }
 
             Text(
