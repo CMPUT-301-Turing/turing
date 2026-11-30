@@ -13,16 +13,28 @@ class AdminNotificationLogScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun showsSuppliedNotificationAndRecipient() {
+    fun showsDisplayNameInsteadOfUserId() {
         compose.setContent {
             AdminNotificationLogScreen(onBackClick = {}, notifications = listOf(
                 Notification(id = "n1", toUserId = "entrant-a",
                     body = "Your reservation is confirmed.",
                     type = NotificationType.RESERVATION_CONFIRMED)
-            ))
+            ), recipientNames = mapOf("entrant-a" to "Test Entrant"))
         }
-        compose.onNodeWithText("To: entrant-a").assertIsDisplayed()
+        compose.onNodeWithText("To: Test Entrant").assertIsDisplayed()
+        compose.onNodeWithText("To: entrant-a").assertDoesNotExist()
         compose.onNodeWithText("Your reservation is confirmed.").assertIsDisplayed()
+    }
+
+    @Test
+    fun keepsUserIdWhenProfileIsMissing() {
+        compose.setContent {
+            AdminNotificationLogScreen(
+                onBackClick = {},
+                notifications = listOf(Notification(id = "n1", toUserId = "deleted-entrant"))
+            )
+        }
+        compose.onNodeWithText("To: deleted-entrant").assertIsDisplayed()
     }
 
     @Test
