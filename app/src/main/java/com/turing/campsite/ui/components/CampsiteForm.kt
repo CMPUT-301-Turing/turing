@@ -111,14 +111,12 @@ fun CampsiteForm(
     val isEditing = mode == CampsiteFormMode.EDIT
     val scope = rememberCoroutineScope()
     var validationAttempted by remember(initialData) { mutableStateOf(false) }
-    val validationError = if (isEditing) {
-        when {
-            formData.name.isBlank() -> "Campsite needs a name"
-            (formData.maximumOccupancy.toIntOrNull() ?: 0) <= 0 ->
-                "Maximum occupancy must be a positive whole number"
-            else -> null
-        }
-    } else null
+    val validationError = when {
+        formData.name.isBlank() -> "Campsite needs a name"
+        (formData.maximumOccupancy.toIntOrNull() ?: 0) <= 0 ->
+            "Maximum occupancy must be a positive whole number"
+        else -> null
+    }
 
     val title = if (isEditing) {
         "Edit Campsite"
