@@ -11,6 +11,14 @@ service cloud.firestore {
       // keep uppercase to match User.kt
       && 'ADMIN' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
     }
+    function isOwner() {
+      return signedIn()
+
+      && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+
+      // keep uppercase to match User.kt
+      && 'OWNER' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
+    }
     // A review and its rating contribution are written in the same transaction.
     function reviewAggregateWritten(campsiteId, reviewId, delta) {
       let before = get(/databases/$(database)/documents/campsites/$(campsiteId)).data;
@@ -78,8 +86,7 @@ service cloud.firestore {
       allow update: if signedIn()
       && resource.data.multi == true
       && (
-        resource.data.ownerId == request.auth.uid||
-        request.auth.uid in resource.data.ownerList||
+        isOwner()||
         isAdmin()
       )
       && request.resource.data.ownerId == resource.data.ownerId
@@ -87,8 +94,7 @@ service cloud.firestore {
       && request.resource.data.diff(resource.data)
         .affectedKeys()
         .hasOnly(['campsiteID', 'ownerList'])
-      && request.resource.data.campsiteID is list
-      && request.resource.data.ownerList is list;
+      && request.resource.data.campsiteID is list;
 
       match /entries/{entrantId} {
         allow read: if signedIn();
@@ -101,12 +107,7 @@ service cloud.firestore {
       allow update: if signedIn()
       && (resource.data.entrantId == request.auth.uid
       || resource.data.ownerId == request.auth.uid
-      || isAdmin())
-      && (resource.data.status == request.resource.data.status
-      || request.resource.data.status != 'REJECTED'
-      || (resource.data.status == 'ACTIVE'
-      && (resource.data.ownerId == request.auth.uid || isAdmin())
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
+      || isAdmin());
     }
 
     match /notifications/{id} {
