@@ -79,10 +79,10 @@ class ReservationRepository {
      * @return the generated document id
      */
     suspend fun add(reservation: Reservation): String {
-        val doc = reservations.document()
-        reservation.id = doc.id
-        doc.set(reservation).await()
-        return doc.id
+        val document = reservations.document()
+        val savedReservation = reservation.copy(id = document.id)
+        document.set(savedReservation).await()
+        return document.id
     }
 
     /**
