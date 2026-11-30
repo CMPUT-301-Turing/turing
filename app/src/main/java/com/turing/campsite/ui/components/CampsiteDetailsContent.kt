@@ -77,6 +77,7 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -111,6 +112,7 @@ fun ColumnScope.CampsiteDetailsContent(
         Text(
             text = campsite.name,
             fontSize = 25.sp,
+            fontFamily = Fraunces,
             fontWeight = FontWeight.Bold,
             color = PrimaryColor
         )
@@ -553,6 +555,7 @@ fun CampsiteCover(
             Text(
                 text = name,
                 fontSize = 25.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 2,

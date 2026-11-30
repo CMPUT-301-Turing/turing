@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.turing.campsite.BackgroundColor
 import com.turing.campsite.CardColor
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.ui.theme.Fraunces
 
 /**
  * Administrator home screen.
@@ -72,6 +73,7 @@ fun AdminHomeScreen(
                 Text(
                     text = "Admin Home",
                     fontSize = 24.sp,
+                    fontFamily = Fraunces,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryColor
                 )

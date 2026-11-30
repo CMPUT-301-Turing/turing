@@ -46,6 +46,7 @@ import com.turing.campsite.ui.components.CampsiteCard
 import com.turing.campsite.data.model.Campsite // real model
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import kotlinx.serialization.descriptors.PrimitiveKind
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -119,6 +120,7 @@ fun OwnerHomeScreen(
                 text = "Campsite Owner Home",
                 modifier = Modifier.weight(1f),
                 fontSize = 20.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )

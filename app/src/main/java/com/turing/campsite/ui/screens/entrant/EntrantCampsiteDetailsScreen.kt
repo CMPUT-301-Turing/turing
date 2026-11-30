@@ -69,6 +69,7 @@ import com.turing.campsite.ui.viewmodel.LotteryViewModel
 import kotlinx.coroutines.launch
 
 import com.turing.campsite.data.model.EntryResult
+import com.turing.campsite.ui.theme.Fraunces
 
 
 private val PageBackground = Color(0xFFF6F4ED)
@@ -133,6 +134,7 @@ fun EntrantCampsiteDetailsScreen(
             Text(
                 text = "Campsites",
                 fontSize = 20.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )

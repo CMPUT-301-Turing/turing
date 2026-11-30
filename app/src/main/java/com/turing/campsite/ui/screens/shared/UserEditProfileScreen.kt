@@ -38,6 +38,7 @@ import com.turing.campsite.ui.components.encodeProfileImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val FieldBackground = Color(0xFFFCFBF7)
@@ -152,6 +153,7 @@ fun UserEditProfileScreen(
             Text(
                 text = "Edit profile",
                 fontSize = 24.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )

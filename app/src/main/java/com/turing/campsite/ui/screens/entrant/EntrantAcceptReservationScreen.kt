@@ -45,6 +45,7 @@ import com.turing.campsite.ui.viewmodel.NotificationViewModel
 
 
 import com.turing.campsite.data.model.EntryResult
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -293,6 +294,7 @@ fun EntrantAcceptReservationScreen(
         Text(
             text = "Reserve Campsite",
             fontSize = 24.sp,
+            fontFamily = Fraunces,
             fontWeight = FontWeight.Bold,
             color = PrimaryColor
         )

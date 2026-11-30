@@ -46,6 +46,7 @@ import com.turing.campsite.data.model.Notification
 import com.turing.campsite.data.model.NotificationType
 import com.turing.campsite.ui.viewmodel.NotificationViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.turing.campsite.ui.theme.Fraunces
 private val PageBackground = Color(0xFFF6F4ED)
 private val DropdownBackground = Color(0xFFE8EFE3)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -121,6 +122,7 @@ fun EntrantCampsiteListScreen(
         Text(
             text = "Campsite lists",
             fontSize = 24.sp,
+            fontFamily = Fraunces,
             fontWeight = FontWeight.Bold,
             color = PrimaryColor
         )
