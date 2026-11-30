@@ -1,3 +1,16 @@
+/*
+* AI Assistance Disclosure
+*
+* Company: DeepSeek
+* Tool: Deepseek
+* Date: 2026-11-28
+* Subject: functionality qr code scanner.
+*
+* Scope: AI assist in developing qr code scanner,
+*        function handleScannedResult: how to use qr code to navigate in the app in andriod studio
+*        implement scanner: what dependency/library do I use to develop a qr code scanner
+*
+*/
 package com.turing.campsite.ui.screens.entrant
 
 import android.content.ActivityNotFoundException
