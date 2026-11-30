@@ -39,6 +39,7 @@ object Routes {
     const val ENTRANT_ACCEPT_RESERVATION = "EntrantAcceptReservation"
     const val ENTRANT_CAMPSITE_DETAILS = "EntrantCampsiteDetails"
     const val ENTRANT_MESSAGE = "EntrantMessage"
+    const val ENTRANT_RESERVATION_MAP = "EntrantReservationMap"
 
     // Campsite Owner
     const val OWNER_HOME = "OwnerHome"

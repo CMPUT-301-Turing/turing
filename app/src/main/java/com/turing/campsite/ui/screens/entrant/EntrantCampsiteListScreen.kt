@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -74,7 +75,8 @@ private val lotteryResults = emptyList<LotteryEntry>()
 @Composable
 fun EntrantCampsiteListScreen(
     reservationViewModel: ReservationViewModel,
-    onMessageClick: (Reservation) -> Unit = {}
+    onMessageClick: (Reservation) -> Unit = {},
+    onMapClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -119,13 +121,44 @@ fun EntrantCampsiteListScreen(
             .background(PageBackground)
             .padding(horizontal = 20.dp, vertical = 20.dp)
     ) {
-        Text(
-            text = "Campsite lists",
-            fontSize = 24.sp,
-            fontFamily = Fraunces,
-            fontWeight = FontWeight.Bold,
-            color = PrimaryColor
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Campsite lists",
+                modifier = Modifier.weight(1f),
+                fontSize = 24.sp,
+                fontFamily = Fraunces,
+                fontWeight = FontWeight.Bold,
+                color = PrimaryColor
+            )
+
+            // Opens the full-screen map of past and active reservations.
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(DropdownBackground)
+                    .clickable(onClick = onMapClick)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Map,
+                    contentDescription = null,
+                    tint = PrimaryColor,
+                    modifier = Modifier.size(17.dp)
+                )
+                Text(
+                    text = "Map",
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = PrimaryColor
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(4.dp))
 
