@@ -19,6 +19,41 @@ import org.mockito.Mockito.*
  */
 class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
 
+    private fun ownershipTransaction(owner: String, owners: List<String>, exists: Boolean = true): Transaction {
+        val transaction = mock(Transaction::class.java)
+        val snapshot = mock(DocumentSnapshot::class.java)
+        doReturn(exists).`when`(snapshot).exists()
+        doReturn(owner).`when`(snapshot).getString("ownerId")
+        doReturn(owners).`when`(snapshot).get("ownerList")
+        doReturn(snapshot).`when`(transaction).get(doc)
+        doAnswer { call ->
+            val action = call.getArgument<Transaction.Function<Unit>>(0)
+            completed(action.apply(transaction))
+        }.`when`(db).runTransaction(any<Transaction.Function<Unit>>() ?: Transaction.Function { Unit })
+        return transaction
+    }
+
+    @Test fun ownerDeletion_removesEveryOccurrenceAndPreservesOtherOwners() = runBlocking<Unit> {
+        val tx = ownershipTransaction("organizer", listOf("departing", "other", "departing"))
+        LotteryRepository().removeUserOwnership("id", "departing", null)
+        verify(tx).update(doc, mapOf("ownerList" to listOf("other")))
+    }
+
+    @Test fun organizerDeletion_transfersOrganizerAndRemovesOldOwnerListEntry() = runBlocking<Unit> {
+        val tx = ownershipTransaction("departing", listOf("departing", "successor", "other"))
+        LotteryRepository().removeUserOwnership("id", "departing", "successor")
+        verify(tx).update(doc, mapOf("ownerId" to "successor", "ownerList" to listOf("successor", "other")))
+    }
+
+    @Test fun ownerDeletion_alreadyCleanOrDeletedLotteryDoesNotWrite() = runBlocking<Unit> {
+        val tx = ownershipTransaction("other", listOf("other"))
+        LotteryRepository().removeUserOwnership("id", "departing", null)
+        verify(tx, never()).update(eq(doc), anyMap<String, Any>())
+        val missing = ownershipTransaction("other", emptyList(), exists = false)
+        LotteryRepository().removeUserOwnership("id", "departing", null)
+        verify(missing, never()).update(eq(doc), anyMap<String, Any>())
+    }
+
     /**
      * Given a mapped document with a stale model ID, expects the returned object to use the snapshot ID.
      */

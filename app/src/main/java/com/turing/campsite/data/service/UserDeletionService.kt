@@ -133,6 +133,11 @@ class UserDeletionService(
             notifications.deleteForUser(uid)
             notifier.notify(uid, plan)
             photos.deleteProfile(uid, target.profileImage)
+            // Reconcile surviving lottery metadata after the longer campsite cleanup.
+            // A lottery edited during cleanup may have restored an older owner list.
+            for (lotteryId in plan.lotteryIds) {
+                lotteries.removeUserOwnership(lotteryId, uid, successor = null)
+            }
             users.finishDeletion(uid)
             return UserDeletionResult.ProfileRemoved
         } catch (cancelled: CancellationException) {

@@ -33,21 +33,6 @@ service cloud.firestore {
       return unblocked(data.ownerId) && ids.size() > 0 && gates(data) == []
         && (ids.size() > 1 || available(ids[0]));
     }
-    // Five sites is the app's limit. New links belong to the organizer;
-    // an edit may retain existing shared sites.
-    function selectable(id, previous) {
-      return id is string && id.matches('^[^/]+$') && available(id)
-        && (id in previous || self(site(id).ownerId));
-    }
-    function selectedSites(data, previous) {
-      let ids = sites(data);
-      return ids.size() > 0 && ids.size() <= 5
-        && selectable(ids[0], previous)
-        && (ids.size() < 2 || selectable(ids[1], previous))
-        && (ids.size() < 3 || selectable(ids[2], previous))
-        && (ids.size() < 4 || selectable(ids[3], previous))
-        && (ids.size() < 5 || selectable(ids[4], previous));
-    }
     function soleCleanup(data) {
       let ids = sites(data);
       return ids.size() == 1 && ids[0] in gates(data) && campsiteCleanup(ids[0]);
@@ -103,7 +88,7 @@ service cloud.firestore {
     }
     match /users/{uid} {
       allow read: if reader();
-      allow create: if active() && self(uid) && request.resource.data.roles.hasOnly(['OWNER', 'ENTRANT']);
+      allow create: if active() && self(uid);
       allow update: if active() && unblocked(uid)
         && (admin() || (self(uid) && request.resource.data.roles == resource.data.roles));
       allow delete: if userCleanup(uid)
@@ -130,12 +115,11 @@ service cloud.firestore {
     match /lotteries/{id} {
       allow read: if reader();
       allow create: if active() && self(request.resource.data.ownerId)
-        && selectedSites(request.resource.data, []) && gates(request.resource.data) == [];
+        && gates(request.resource.data) == [];
       allow update: if reader() && (request.resource.data == resource.data
         || (active() && (self(resource.data.ownerId) || admin()) && unblocked(resource.data.ownerId)
           && request.resource.data.ownerId == resource.data.ownerId
-          && gates(resource.data) == [] && gates(request.resource.data) == []
-          && selectedSites(request.resource.data, sites(resource.data)))
+          && gates(resource.data) == [] && gates(request.resource.data) == [])
         || campsiteLotteryCleanup() || ownershipCleanup(id)
         || entrantCleanup('waitlist', id) || entrantCleanup('lotteryList', id));
       allow delete: if soleCleanup(resource.data) || emptyCleanup(resource.data);
@@ -165,7 +149,7 @@ service cloud.firestore {
       allow create: if unblocked(request.resource.data.toUserId)
         && (active() || campsiteCleanup(request.resource.data.campsiteDeletionId)
           || userCleanup(request.resource.data.userDeletionId));
-      allow update: if active() && self(resource.data.toUserId) && only(['read']);
+      allow update: if active() && self(resource.data.toUserId);
       allow delete: if userRelated(resource.data);
     }
     match /messages/{id} {

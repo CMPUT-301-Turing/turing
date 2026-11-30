@@ -1,5 +1,5 @@
 /* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
- * Scope: Bound lottery creation to five campsites; load entrant membership for join/leave actions.
+ * Scope: Load entrant membership for join/leave actions.
  */
 package com.turing.campsite.ui.viewmodel
 
@@ -26,11 +26,6 @@ import com.turing.campsite.data.repository.LotteryRepository
 class LotteryViewModel(
     private val repository: LotteryRepository = LotteryRepository()
 ) : BaseViewModel() {
-
-    companion object {
-        // Keep this bound aligned with validLotteryCreationCampsites() in firestore.rules.
-        const val MAX_CAMPSITES = 5
-    }
 
     var lotteries by mutableStateOf<List<Lottery>>(emptyList())
         private set
@@ -138,10 +133,6 @@ class LotteryViewModel(
         }
         if (lottery.campsiteID.isEmpty()) {
             errorMessage = "Must select at least 1 campsite"
-            return
-        }
-        if (lottery.campsiteID.size > MAX_CAMPSITES) {
-            errorMessage = "Select no more than $MAX_CAMPSITES campsites"
             return
         }
         if (lottery.campsiteID.any { it.isBlank() }) {

@@ -1,5 +1,5 @@
 /* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-27.
- * Scope: Enforce and explain the five-campsite lottery selection limit.
+ * Scope: Support campsite selection and shared lottery ownership.
  */
 package com.turing.campsite.ui.components
 
@@ -196,10 +196,8 @@ fun LotteryForm(
                     val updatedSelectedIds =
                         if (campsiteId in formData.selectedCampsiteIds) {
                             formData.selectedCampsiteIds - campsiteId
-                        } else if (formData.selectedCampsiteIds.size < LotteryViewModel.MAX_CAMPSITES) {
-                            formData.selectedCampsiteIds + campsiteId
                         } else {
-                            formData.selectedCampsiteIds
+                            formData.selectedCampsiteIds + campsiteId
                         }
                     // The edit screen may only supply this owner's campsites;
                     // keep co-owners of selected shared sites not in that list.
@@ -307,7 +305,6 @@ fun LotteryForm(
                     onSubmitClick(formData)
                 }
             },
-            enabled = formData.selectedCampsiteIds.size <= LotteryViewModel.MAX_CAMPSITES,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
@@ -378,17 +375,15 @@ private fun LotteryCampsiteSection(
 ) {
     LotterySectionCard(
         title = "Select Campsites",
-        description = "Choose up to ${LotteryViewModel.MAX_CAMPSITES} campsites you own."
+        description = "Choose the campsites you own."
     ) {
         campsites.forEach { campsite ->
             val isSelected = campsite.id in selectedIds
-            val canToggle = isSelected || selectedIds.size < LotteryViewModel.MAX_CAMPSITES
 
             Surface(
                 onClick = {
                     onCampsiteToggled(campsite.id)
                 },
-                enabled = canToggle,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
                 color = if (isSelected) {
@@ -411,7 +406,6 @@ private fun LotteryCampsiteSection(
                 ) {
                     Checkbox(
                         checked = isSelected,
-                        enabled = canToggle,
                         onCheckedChange = {
                             onCampsiteToggled(campsite.id)
                         },
@@ -444,7 +438,7 @@ private fun LotteryCampsiteSection(
         }
 
         Text(
-            text = "${selectedIds.size} / ${LotteryViewModel.MAX_CAMPSITES} campsites selected",
+            text = "${selectedIds.size} campsites selected",
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             color = PrimaryColor
