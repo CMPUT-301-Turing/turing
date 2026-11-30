@@ -4,12 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.firebase.firestore.DocumentReference
-import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.data.model.LotteryEntry
 import com.turing.campsite.data.model.LotteryStatus
 import com.turing.campsite.data.repository.LotteryRepository
-import kotlinx.coroutines.launch
 
 /**
  * Holds lottery data for the owner lottery screens and the entrant waitlist.
@@ -43,8 +41,6 @@ class LotteryViewModel(
 
     var ownerLot by mutableStateOf<List<Lottery>>(emptyList())
 
-    var campsiteLotteries by mutableStateOf<List<Lottery>>(emptyList())
-
     /**
      * Loads the lotteries entrants can currently join.
      */
@@ -59,48 +55,29 @@ class LotteryViewModel(
      *
      * @param ownerId the uid of the owner
      */
-    fun loadForOwner(ownerId: String) {
+    fun loadForOwner(ownerReference: DocumentReference) {
         launchCall {
-            ownerLot = repository.listByOwner(ownerId)
+            ownerLot = repository.listByOwner(ownerReference.id)
         }
     }
 
-    fun findBasedOnCampsite(campsiteId: String){
-        launchCall {
-            campsiteLotteries = repository.listByCampsite(campsiteId)
-        }
-    }
+    fun selectWithCampID(campsiteId: String, entrantId: String = "") {
+        selectedLottery = null
+        entries = emptyList()
+        hasJoined = false
 
-    fun loadForOwner(ownerId: String) {
-        launchCall {
-            ownerLot = repository.listByOwner(ownerId)
-        }
-    }
-
-    fun selectWithCampID(campsiteId: String) {
         launchCall {
             val lottery = repository.findLot(campsiteId)
             selectedLottery = lottery
+
             if (lottery == null) {
+                entries = emptyList()
+                hasJoined = false
                 errorMessage = "Lottery not found"
             } else {
-                val lotteryId = lottery.id
+                entries = repository.listEntries(lottery.id)
+                hasJoined = entries.any { it.entrantId == entrantId }
             }
-        }
-    }
-
-
-
-    fun selectWithLotId(lotteryId: String){
-        launchCall {
-            selectedLottery = null
-            entries = emptyList()
-            val lottery = repository.getLottery(lotteryId)
-            if (lottery == null) {
-                errorMessage = "Lottery not found"
-            }
-            selectedLottery = lottery
-            entries = repository.listEntries(lotteryId)
         }
     }
 
@@ -113,21 +90,29 @@ class LotteryViewModel(
      * @param lotteryId the Firestore document id of the lottery
      * @param entrantId the uid of the user looking at the lottery
      */
-    fun select(lotteryId: String, entrantId: String) {
+    fun select(lotteryId: String, entrantId: String, onDone: () -> Unit = {}) {
+        selectedLottery = null
+        entries = emptyList()
+        hasJoined = false
+
         launchCall {
-            val lottery = repository.getLottery(lotteryId)
-            selectedLottery = lottery
-            if (lottery == null) {
-                entries = emptyList()
-                hasJoined = false
-                errorMessage = "Lottery not found"
-            } else {
-                entries = repository.listEntries(lotteryId)
-                hasJoined = entries.any { it.entrantId == entrantId }
+            try {
+                val lottery = repository.getLottery(lotteryId)
+                selectedLottery = lottery
+
+                if (lottery == null) {
+                    entries = emptyList()
+                    hasJoined = false
+                    errorMessage = "Lottery not found"
+                } else {
+                    entries = repository.listEntries(lotteryId)
+                    hasJoined = entries.any { it.entrantId == entrantId }
+                }
+            } finally {
+                onDone()
             }
         }
     }
-
     /**
      * Saves a new lottery and adds it to lotteries.
      *
@@ -178,11 +163,13 @@ class LotteryViewModel(
      *
      * @param lottery the edited lottery; its id must already be set
      */
-    fun update(lottery: Lottery,  onDone: () -> Unit ={}) {
+    fun update(lottery: Lottery, onDone: () -> Unit = {}){
         launchCall {
             repository.update(lottery)
             lotteries = lotteries.map { if (it.id == lottery.id) lottery else it }
             if (selectedLottery?.id == lottery.id) selectedLottery = lottery
+
+
             onDone()
         }
     }

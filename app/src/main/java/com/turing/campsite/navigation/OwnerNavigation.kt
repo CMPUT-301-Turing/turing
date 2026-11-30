@@ -170,7 +170,7 @@ fun NavGraphBuilder.ownerGraph(
                     navController.popBackStack()
                 },
                 onEditClick = {
-                    navController.navigate(Routes.OWNER_EDIT_CAMPSITE)
+                    navController.navigate("${Routes.OWNER_EDIT_CAMPSITE}/${Uri.encode(campsiteId)}")
                 },
                 onQRCodeClick = {
                     // Append the campsiteId to the route
@@ -343,9 +343,7 @@ fun NavGraphBuilder.ownerGraph(
             val sharedLV: LotteryViewModel = viewModel(parent)
             val ownerId = LocalCurrentUid.current
             LaunchedEffect(backStackEntry, ownerId) {
-                if (ownerId.isNotBlank()){
-                    sharedLV.loadForOwner(ownerId)
-                }
+                if(ownerId.isNotBlank()){sharedLV.loadForOwner(Firebase.firestore.collection("users").document(ownerId))}
             }
             OwnerActiveLotteriesScreen(
                 ownerId = ownerId,
@@ -372,7 +370,7 @@ fun NavGraphBuilder.ownerGraph(
 
             LaunchedEffect(lotteryId) {
                 if (lotteryId.isNotBlank()){
-                    sharedLV.selectWithLotId(lotteryId)
+                    sharedLV.select(lotteryId, ownerId)
                 }
             }
             val lottery = sharedLV.selectedLottery
@@ -434,9 +432,7 @@ fun NavGraphBuilder.ownerGraph(
             LaunchedEffect(ownerId) {
                 if (ownerId.isNotBlank()) {
                     notificationViewModel.loadSentBy(ownerId)
-                    lotteryViewModel.loadForOwner(ownerId)
-                }
-            }
+                    lotteryViewModel.loadForOwner(Firebase.firestore.collection("users").document(ownerId))}}
             OwnerNotificationScreen(
                 notifications = notificationViewModel.notifications,
                 lotteries = lotteryViewModel.ownerLot,

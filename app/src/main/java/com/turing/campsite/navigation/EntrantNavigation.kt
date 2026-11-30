@@ -1,4 +1,5 @@
-/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
+/*
+ * AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
  * Scope: Role-aware view switching using the signed-in profile and shared navigation guards.
  */
 package com.turing.campsite.navigation
@@ -65,11 +66,7 @@ fun NavGraphBuilder.entrantGraph(
             onBackClick = {
                 navController.popBackStack()
             },
-            onEnterLotteryClick = {
-                navController.navigate("${Routes.ENTRANT_ACCEPT_RESERVATION}/$campsiteId/active_lottery")
-            }
-        )
-    }
+            onEnterLotteryClick = { lotteryId ->navController.navigate("${Routes.ENTRANT_ACCEPT_RESERVATION}/$campsiteId/${Uri.encode(lotteryId)}")})}
 
     roleComposable(
         requiredRole = UserRole.ENTRANT,
@@ -135,4 +132,3 @@ fun NavGraphBuilder.entrantGraph(
         )
     }
 }
-

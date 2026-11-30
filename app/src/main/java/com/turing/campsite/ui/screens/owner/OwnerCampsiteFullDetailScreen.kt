@@ -98,7 +98,7 @@ fun OwnerCampsiteFullDetailScreen(
 
     OwnerCampsiteFullDetailScreen(
         campsite = campsiteViewModel.selectedCampsite,
-        lotteries = lotteryViewModel.campsiteLotteries,
+        lotteries = listOfNotNull(lotteryViewModel.selectedLottery),
         onBackClick = onBackClick,
         onEditClick = onEditClick,
         onQRCodeClick = onQRCodeClick,
@@ -122,8 +122,8 @@ fun OwnerCampsiteFullDetailScreen(
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
     onQRCodeClick: () -> Unit,
-    onEditLotteryClick: () -> Unit,
-    onLotteryClick: () -> Unit,
+    onEditLotteryClick: (String) -> Unit,
+    onLotteryClick: (String) -> Unit,
     onReservationsClick: () -> Unit,
     reviews: List<Review> = emptyList(),
     reservations: List<Reservation> = emptyList()

@@ -68,7 +68,7 @@ fun OwnerLotteryDetailsScreen(
     onEditLotteryClick: () -> Unit
 ) {
     LaunchedEffect (lotteryId){
-        lotteryViewModel.selectWithLotId(lotteryId)
+        lotteryViewModel.select(lotteryId,"")
     }
     val lottery = lotteryViewModel.selectedLottery
     LaunchedEffect(lottery?.campsiteID) {

@@ -43,6 +43,9 @@ import com.turing.campsite.data.model.Notification
 import com.turing.campsite.data.model.NotificationType
 import com.turing.campsite.ui.viewmodel.NotificationViewModel
 
+
+import com.turing.campsite.data.model.EntryResult
+
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
@@ -147,33 +150,81 @@ fun EntrantAcceptReservationScreen(
     val notificationViewModel: NotificationViewModel = viewModel()
 
     val lotteryViewModel: LotteryViewModel = viewModel()
+    var lotteryCheckComplete by remember { mutableStateOf(false)}
 
-    LaunchedEffect(campsiteId) {
+    val entrantId = DeviceAuthManager().currentUid.orEmpty()
+
+    LaunchedEffect(campsiteId, lotteryId, entrantId){
+        lotteryCheckComplete = false
         campsiteViewModel.select(campsiteId)
+
+        if (lotteryId.isNotBlank() && entrantId.isNotBlank()) {
+            lotteryViewModel.select(lotteryId, entrantId) {
+                lotteryCheckComplete = true
+            }
+        }
+
+        else{lotteryCheckComplete = true}
+
     }
 
     val campsite = campsiteViewModel.selectedCampsite
     val lottery = lotteryViewModel.selectedLottery
 
-    var startDate by remember { mutableStateOf<Timestamp?>(null) }
-    var endDate by remember { mutableStateOf<Timestamp?>(null) }
-    var rulesAccepted by remember { mutableStateOf(false) }
+    val isLotteryWinner = lottery?.id == lotteryId &&
+            lotteryViewModel.entries.any{
+                it.entrantId == entrantId && it.result == EntryResult.WON
+            }
 
-    fun showDatePicker(isStart: Boolean) {
-        val calendar = Calendar.getInstance()
+    var startDate by remember { mutableStateOf<Timestamp?>(null)}
+    var endDate by remember { mutableStateOf<Timestamp?>(null)}
+    var rulesAccepted by remember { mutableStateOf(false)}
+
+    fun showDatePicker(isStart: Boolean){
+        if (!isStart && startDate == null) return
+
+        val today = Calendar.getInstance().apply{
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        val bookingStartCalendar = Calendar.getInstance().apply{
+            time =lottery?.bookingStart?.toDate()?:today.time
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        val minBookingDate = maxOf(today.timeInMillis, bookingStartCalendar.timeInMillis)
+
+        val minimumDate = if (!isStart && startDate != null){
+            maxOf(minBookingDate, startDate!!.toDate().time)
+
+        }
+
+        else{minBookingDate }
+
+        val calendar = Calendar.getInstance().apply {timeInMillis = minimumDate}
+
         val theDialog = DatePickerDialog(
             context,
             { _, year, month, day ->
                 val cal = Calendar.getInstance()
                 cal.set(year, month, day, 0, 0, 0)
                 cal.set(Calendar.MILLISECOND, 0)
+
                 val timestamp = Timestamp(cal.time)
+
                 if (isStart) {
                     startDate = timestamp
+
                     if (endDate != null && endDate!!.toDate().before(timestamp.toDate())) {
                         endDate = null
                     }
-                } else {
+                } else if (startDate != null && !timestamp.toDate().before(startDate!!.toDate())) {
                     endDate = timestamp
                 }
             },
@@ -182,26 +233,63 @@ fun EntrantAcceptReservationScreen(
             calendar.get(Calendar.DAY_OF_MONTH)
         )
 
-        theDialog.datePicker.minDate = lottery?.bookingStart?.toDate()?.time?:System.currentTimeMillis()
+        theDialog.datePicker.minDate = minimumDate
 
-        lottery?.bookingEnd?.let{theDialog.datePicker.maxDate =it.toDate().time}
+        lottery?.bookingEnd?.toDate()?.let {
+            val maximumDate = Calendar.getInstance().apply {
+                time = it
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }
 
-        if (!isStart && startDate != null)
-        {
-            theDialog.datePicker.minDate = startDate!!.toDate().time }
-
-
+            theDialog.datePicker.maxDate = maximumDate.timeInMillis
+        }
 
         theDialog.show()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PageBackground)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    val validDateRange= startDate?.let{start->endDate?.let{end->!end.toDate().before(start.toDate())}}== true
+
+    val canConfirm =isLotteryWinner &&validDateRange &&(campsite?.confirmationRequired == false || rulesAccepted)
+
+    if (!lotteryCheckComplete) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+    } else if (!isLotteryWinner) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Only lottery winners can make a reservation.",
+                color = PrimaryColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            OutlinedButton(
+                onClick = { navController.popBackStack() }
+            ) {
+                Text("Exit")
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(PageBackground)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Text(
             text = "Reserve Campsite",
             fontSize = 24.sp,
@@ -237,6 +325,7 @@ fun EntrantAcceptReservationScreen(
 
                 Button(
                     onClick = { showDatePicker(false) },
+                    enabled = startDate != null,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(9.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
@@ -311,7 +400,9 @@ fun EntrantAcceptReservationScreen(
 
         Button(
             onClick = {
-                if (startDate != null && endDate != null && (campsite?.confirmationRequired == false || rulesAccepted)) {
+
+                if(canConfirm){
+
                     val newReservation = Reservation(
                         entrantId = DeviceAuthManager().currentUid.orEmpty(),
                         ownerId = campsite?.ownerId ?: "",
@@ -338,7 +429,7 @@ fun EntrantAcceptReservationScreen(
                     navController.popBackStack()
                 }
             },
-            enabled = startDate != null && endDate != null && (campsite?.confirmationRequired == false || rulesAccepted),
+            enabled = canConfirm,
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
@@ -356,4 +447,4 @@ fun EntrantAcceptReservationScreen(
             Text("Decline Reservation", fontSize = 14.sp, color = SecondaryText)
         }
     }
-}
+}}
