@@ -22,6 +22,8 @@ import com.turing.campsite.data.repository.LotteryRepository
  * @property selectedLottery the lottery opened in a details screen, or null
  * @property entries the waitlist of the selected lottery
  * @property hasJoined whether the entrant passed to select() is on the waitlist
+ * @property multiLotteries are the lotteries with multi enabled
+ * @property ownerLot is the lotteries owned by a specific owner
  */
 class LotteryViewModel(
     private val repository: LotteryRepository = LotteryRepository()
@@ -67,6 +69,10 @@ class LotteryViewModel(
         }
     }
 
+    /**
+     * @param ownerId the uid of the owner/user
+     * lists lotteries owned by this user
+     */
     fun loadForOwner(ownerId: String) {
         launchCall {
             ownerLot = repository.listByOwner(ownerId)
@@ -173,10 +179,6 @@ class LotteryViewModel(
         }
     }
 
-    fun addToList(campsiteList: List<String>, addcamp: String){
-
-    }
-
     /**
      * Saves changes to a lottery and replaces the old copy in lotteries.
      *
@@ -249,6 +251,10 @@ class LotteryViewModel(
         }
     }
 
+    /**
+    * loads lotteries with the multi field enabled.
+    * connected to the repo function that pulls those lotteries from the database
+     */
     fun loadMulti() {
         multiLotteries = emptyList()
         launchCall { multiLotteries = repository.listMultiLotteries() }

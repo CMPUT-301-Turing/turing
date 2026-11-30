@@ -5,6 +5,13 @@ import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.ui.components.LotteryFormData
 import java.util.Date
 
+/**
+ * These functions are used to convert from the firebase representation to the app representation of "Lottery" type and vice versa
+ * @param ownerId the uid of the owner
+ * @param campsites is the list of campsites participating in the lottery
+ * @param existing is the lottery that is being edited in the edit mode
+ * @return Lottery is returned and converted from the form data used to create and edit the lottery
+ */
 
 fun LotteryFormData.toLottery(ownerId: String, campsites: List<String>): Lottery{
     var stat = ""

@@ -13,6 +13,10 @@ import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.ui.components.LotteryCard
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
 
+/**
+ * This screen is for viewing open lotteries/lotteries that have multi enabled. here owners can edit their own multi-owner lottery,
+ * or join another owner's
+ */
 @Composable
 fun OwnerOpenLotteriesScreen(
     lotteryViewModel: LotteryViewModel,
@@ -20,7 +24,7 @@ fun OwnerOpenLotteriesScreen(
     onBackClick: () -> Unit,
     onLotteryClick: (String) -> Unit
 ) = OwnerOpenLotteriesScreen(
-    lotteries = lotteryViewModel.multiLotteries.filter { it.ownerId != ownerId },
+    lotteries = lotteryViewModel.multiLotteries,
     onBackClick = onBackClick,
     onLotteryClick = onLotteryClick,
     isLoading = lotteryViewModel.isLoading,

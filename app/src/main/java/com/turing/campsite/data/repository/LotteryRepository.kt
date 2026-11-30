@@ -609,6 +609,9 @@ class LotteryRepository(
             .await()
     }
 
+    /**
+     * loads lotteries with multi enabled
+     */
     suspend fun listMultiLotteries(): List<Lottery> {
         val documents = lotteries.whereEqualTo("multi", true).get().await().documents
         val candidates = documents.mapNotNull { doc ->
