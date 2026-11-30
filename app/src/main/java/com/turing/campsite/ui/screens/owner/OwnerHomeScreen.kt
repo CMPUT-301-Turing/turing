@@ -68,7 +68,7 @@ fun OwnerHomeScreen(
     onRegisterCampsiteClick: (String?) -> Unit,
     onCreateLotteryClick: () -> Unit,
     onActiveLotteryClick: () -> Unit,
-    //onOpenLotteryClick: () -> Unit,
+    onOpenLotteryClick: () -> Unit,
     campsiteViewModel: CampsiteViewModel,
     onCampsiteClick: (String) -> Unit
 ) {
@@ -82,7 +82,7 @@ fun OwnerHomeScreen(
         onRegisterCampsiteClick = { onRegisterCampsiteClick(currentOwnerId) },
         onCreateLotteryClick = onCreateLotteryClick,
         onActiveLotteryClick = onActiveLotteryClick,
-        //onOpenLotteryClick = onOpenLotteryClick,
+        onOpenLotteryClick = onOpenLotteryClick,
         onCampsiteClick = onCampsiteClick
     )
 }
@@ -102,7 +102,7 @@ fun OwnerHomeScreen(
     onRegisterCampsiteClick: () -> Unit,
     onCreateLotteryClick: () -> Unit,
     onActiveLotteryClick: () -> Unit,
-    //onOpenLotteryClick: () -> Unit,
+    onOpenLotteryClick: () -> Unit,
     onCampsiteClick: (String) -> Unit
 ) {
     Column(
@@ -293,7 +293,7 @@ fun OwnerHomeScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-/**
+
         // MultiOwner lotteries
         Surface(
             onClick = onOpenLotteryClick,
@@ -350,8 +350,6 @@ fun OwnerHomeScreen(
                 )
             }
         }
-**/
-
 
         Spacer(modifier = Modifier.height(24.dp))
 

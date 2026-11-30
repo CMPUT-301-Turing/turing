@@ -45,6 +45,7 @@ import com.turing.campsite.ui.viewmodel.NotificationViewModel
 import com.turing.campsite.ui.viewmodel.ReservationViewModel
 
 import com.turing.campsite.ui.screens.owner.OwnerMessageScreen
+import com.turing.campsite.ui.screens.owner.OwnerOpenLotteriesScreen
 
 /**
  * Registers all campsite owner navigation destinations.
@@ -85,20 +86,14 @@ fun NavGraphBuilder.ownerGraph(
                 onCreateLotteryClick = {
                     navController.navigate(Routes.OWNER_CREATE_LOTTERY)
                 },
-                //onActiveLotteryClick = {
-                //     navController.navigate(Routes.OWNER_ACTIVE_LOTTERIES)
-
-                // },
-                // onOpenLotteriesClick = {
-                //  navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
                 onActiveLotteryClick = {
                     navController.navigate(Routes.OWNER_ACTIVE_LOTTERIES)
 
                 },
-               // onOpenLotteriesClick = {
-                  //  navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
+                onOpenLotteryClick = {
+                    navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
 
-                //},
+                },
                 onCampsiteClick = { campsiteId: String ->
                     navController.navigate(
                         "${Routes.OWNER_CAMPSITE_FULL_DETAIL}/${
@@ -236,8 +231,10 @@ fun NavGraphBuilder.ownerGraph(
                 },
                 onEditLotteryClick = {
                     navController.navigate("${Routes.OWNER_EDIT_LOTTERY}/${Uri.encode(lotteryId)}")
+                },
+                onMultiLotteryClick = {
+                    navController.navigate("${Routes.OWNER_MULTI_LOTTERIES}/${Uri.encode(lotteryId)}")
                 }
-
             )
         }
 
@@ -329,6 +326,28 @@ fun NavGraphBuilder.ownerGraph(
                 if(ownerId.isNotBlank()){sharedLV.loadForOwner(Firebase.firestore.collection("users").document(ownerId))}
             }
             OwnerActiveLotteriesScreen(
+                ownerId = ownerId,
+                lotteryViewModel = sharedLV,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onLotteryClick = { lotteryId: String ->
+                    navController.navigate(
+                        "${Routes.OWNER_LOTTERY_DETAILS}/${Uri.encode(lotteryId)}")
+                }
+            )
+        }
+
+        composable(Routes.OWNER_OPEN_LOTTERIES) { backStackEntry ->
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry("ownerGraph")
+            }
+            val sharedLV: LotteryViewModel = viewModel(parent)
+            val ownerId = LocalCurrentUid.current
+            LaunchedEffect(Unit) {
+                sharedLV.loadMulti()
+                }
+            OwnerOpenLotteriesScreen(
                 ownerId = ownerId,
                 lotteryViewModel = sharedLV,
                 onBackClick = {

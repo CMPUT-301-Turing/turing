@@ -50,6 +50,18 @@ fun LotteryFormData.toLottery(ownerId: String, campsites: List<String>): Lottery
 fun LotteryFormData.toUpdatedLottery(
     existing: Lottery
 ): Lottery{
+    var stat = ""
+    if (registrationEnd!=null && registrationStart!=null){
+        if (registrationEnd.toDate().after(Date()) && Date().after(registrationStart.toDate())){
+            stat = "Active"
+        }
+        else if(registrationStart.toDate().after(Date())){
+            stat = "Upcoming"
+        }
+        else{
+            stat = "Closed"
+        }
+    }
     return existing.copy(
         name = name,
         campsiteID = selectedCampsiteIds.toList(),
@@ -61,7 +73,8 @@ fun LotteryFormData.toUpdatedLottery(
         lotteryCap = lotteryCapacity.toIntOrNull() ?: existing.lotteryCap,
         capOn = maximumCapacityEnabled,
         ownerList = ownersList,
-        multi = multi
+        multi = multi,
+        status = stat
     )
 }
 fun Lottery.toLotteryFormData(): LotteryFormData {

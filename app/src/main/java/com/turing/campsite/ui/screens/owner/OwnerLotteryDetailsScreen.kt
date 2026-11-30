@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.Timestamp
 
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.auth.LocalCurrentUid
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.data.model.LotteryEntry
@@ -66,7 +67,8 @@ fun OwnerLotteryDetailsScreen(
     lotteryId: String,
     onBackClick: () -> Unit,
     onSendNotificationClick: () -> Unit,
-    onEditLotteryClick: () -> Unit
+    onEditLotteryClick: () -> Unit,
+    onMultiLotteryClick: () -> Unit
 ) {
     LaunchedEffect (lotteryId){
         lotteryViewModel.select(lotteryId,"")
@@ -77,6 +79,7 @@ fun OwnerLotteryDetailsScreen(
             campsiteViewModel.loadByIds(it.campsiteID)
         }
     }
+    val currentId = LocalCurrentUid.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -123,14 +126,6 @@ fun OwnerLotteryDetailsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
-                Text(
-                    text = "As of 10 Nov 2026",
-                    fontSize = 12.sp,
-                    color = SecondaryText
-                )
-            }
-
             item {
                 lottery?.let{
                     LotteryOverviewSection(
@@ -244,26 +239,53 @@ fun OwnerLotteryDetailsScreen(
             ) { lotteryEntry ->
                 WaitlistEntrantCard(lotteryEntry)
             }
-            item {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Button(
-                        onClick = onEditLotteryClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(9.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PrimaryColor
-                        )
+            if (currentId == lottery?.ownerId) {
+                item {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = "Edit Lottery",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Button(
+                            onClick = onEditLotteryClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(9.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PrimaryColor
+                            )
+                        ) {
+                            Text(
+                                text = "Edit Lottery",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+            else{
+                item {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Button(
+                            onClick = onMultiLotteryClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(9.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PrimaryColor
+                            )
+                        ) {
+                            Text(
+                                text = "Add Campsites",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 }
             }
@@ -514,7 +536,7 @@ private fun LotterySystemStatusSection(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Registration opened:",
+                        text = "Registration opens:",
                         fontSize = 12.sp,
                         color = SecondaryText
                     )

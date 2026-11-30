@@ -1,6 +1,7 @@
 package com.turing.campsite.ui.components
 
 import android.R
+import java.util.TimeZone
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -45,6 +46,12 @@ import java.sql.Time
 import java.util.Date
 import kotlin.time.Clock
 import com.turing.campsite.ui.theme.Fraunces
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -472,12 +479,43 @@ private fun LotteryDatePeriodSection(
             }
         }
 
+        var showDatePicker by remember { mutableStateOf(false) }
 
+        val start = state.selectedStartDateMillis?.toFormattedDate()
+        val end = state.selectedEndDateMillis?.toFormattedDate()
+        val dateText = when{
+            start == null -> "No dates picked"
+            end == null -> "pick an end date"
+            else -> "${start} - ${end}"
+        }
 
-            DateRangePicker(state = state,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(500.dp))
+        Text(
+            text = dateText
+        )
+
+        OutlinedButton(onClick = {
+            showDatePicker = true
+        }) {
+            Text("Select dates")
+        }
+
+        if (showDatePicker){
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {showDatePicker = false}
+                    ) {
+                        Text("Done")
+                    }
+                }
+            ) {
+                DateRangePicker(state = state,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(500.dp))
+                }
+            }
         }
     }
 
@@ -712,4 +750,11 @@ private fun LotteryNumberInput(
             }
         }
     }
+}
+
+private fun Long.toFormattedDate(): String{
+    val formatter = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    return formatter.format(Date(this))
 }

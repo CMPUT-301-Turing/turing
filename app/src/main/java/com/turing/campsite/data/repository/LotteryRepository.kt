@@ -296,4 +296,16 @@ class LotteryRepository {
             }
         }
     }
+
+    suspend fun listMultiLotteries(): List<Lottery>{
+        val snapshot = lotteries
+            .whereEqualTo("multi", true )
+            .get()
+            .await()
+        return snapshot.documents.mapNotNull { doc ->
+            doc.toObject(Lottery::class.java)?.also{
+                it.id = doc.id
+            }
+        }
+    }
 }

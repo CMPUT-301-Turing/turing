@@ -8,6 +8,7 @@ import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.data.model.LotteryEntry
 import com.turing.campsite.data.model.LotteryStatus
 import com.turing.campsite.data.repository.LotteryRepository
+import kotlinx.coroutines.launch
 
 /**
  * Holds lottery data for the owner lottery screens and the entrant waitlist.
@@ -229,12 +230,6 @@ class LotteryViewModel(
         }
     }
 
-    /**
-     * Loads the lottery a campsite is listed in.
-     *
-     * @param campsiteId the Firestore document id of the campsite
-     */
-    fun loadLotteryForCampsite(campsiteId: String) {
-        // TODO: not written yet, nothing calls this so far
-    }
+    fun loadMulti(){
+        launchCall { lotteries = repository.listMultiLotteries() } }
 }
