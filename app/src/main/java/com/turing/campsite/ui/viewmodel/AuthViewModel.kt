@@ -14,7 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 // Temporary navigation testing override. Set false to use only the stored roles.
-private const val ENABLE_TEST_ROLES = true
+private const val ENABLE_TEST_ROLES = false
 
 /**
  * Signs the phone in when the app starts.
