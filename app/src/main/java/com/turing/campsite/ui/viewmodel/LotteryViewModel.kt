@@ -232,4 +232,22 @@ class LotteryViewModel(
 
     fun loadMulti(){
         launchCall { lotteries = repository.listMultiLotteries() } }
+
+    fun updateMulti(lotteryId: String, campsiteIds: List<String>, ownerList: List<String>, onDone: () -> Unit
+    ){
+        launchCall {
+            repository.updateMulti(lotteryId, campsiteIds, ownerList)
+            lotteries = lotteries.map {
+                if (it.id == lotteryId){
+                    it.copy(campsiteID = campsiteIds, ownerList = ownerList)
+                } else{
+                    it
+                }
+            }
+            if(selectedLottery?.id == lotteryId){
+                selectedLottery = selectedLottery?.copy(campsiteID = campsiteIds, ownerList = ownerList)
+            }
+            onDone()
+        }
+    }
 }

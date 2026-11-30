@@ -117,8 +117,7 @@ fun LotteryForm(
         LotteryFormMode.CREATE -> campsites
         LotteryFormMode.EDIT,
         LotteryFormMode.MULTI -> campsites.filter{ campsite ->
-            campsite.ownerId == currentOwnerId ||
-                    campsite.ownerId in initialData.ownersList
+            campsite.ownerId == currentOwnerId
         }
     }
 

@@ -45,6 +45,7 @@ import com.turing.campsite.ui.viewmodel.NotificationViewModel
 import com.turing.campsite.ui.viewmodel.ReservationViewModel
 
 import com.turing.campsite.ui.screens.owner.OwnerMessageScreen
+import com.turing.campsite.ui.screens.owner.OwnerMultiLotteryScreen
 import com.turing.campsite.ui.screens.owner.OwnerOpenLotteriesScreen
 
 /**
@@ -397,6 +398,46 @@ fun NavGraphBuilder.ownerGraph(
                                 existing = currentLottery
                             )
                             sharedLV.update(updatedLottery){
+                                navController.popBackStack()
+                            }
+                        }
+                    }
+                )
+            } else {
+                CircularProgressIndicator()
+            }
+        }
+
+        composable("${Routes.OWNER_MULTI_LOTTERIES}/{lotteryId}") { backStackEntry ->
+            val lotteryId = backStackEntry.arguments?.getString("lotteryId").orEmpty()
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry("ownerGraph")
+            }
+            val shared: CampsiteViewModel = viewModel(parent)
+            val sharedLV: LotteryViewModel = viewModel(parent)
+            val ownerId = LocalCurrentUid.current
+
+            LaunchedEffect(lotteryId) {
+                if (lotteryId.isNotBlank()){
+                    sharedLV.select(lotteryId, ownerId)
+                }
+            }
+            val lottery = sharedLV.selectedLottery
+            if (lottery != null && lottery.id == lotteryId) {
+
+                OwnerMultiLotteryScreen(
+                    currentOwnerId = ownerId,
+                    initialData = sharedLV.selectedLottery?.toLotteryFormData() ?: LotteryFormData(),
+                    lotteryViewModel = sharedLV,
+                    campsites = shared.ownerCampsites,
+                    onBackClick = { navController.popBackStack() },
+                    onUpdateClick = { formData ->
+                        if (!sharedLV.isLoading){
+                            sharedLV.updateMulti(
+                                lotteryId = lotteryId,
+                                campsiteIds = formData.selectedCampsiteIds.toList(),
+                                ownerList = formData.ownersList
+                            ){
                                 navController.popBackStack()
                             }
                         }

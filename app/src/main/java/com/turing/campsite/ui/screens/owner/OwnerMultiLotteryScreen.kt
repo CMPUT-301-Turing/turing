@@ -8,7 +8,7 @@ import com.turing.campsite.ui.components.LotteryFormMode
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
 
 @Composable
-fun OwnerOpenLotteryScreen(
+fun OwnerMultiLotteryScreen(
     lotteryViewModel: LotteryViewModel,
     campsites: List<Campsite> = emptyList(),
     currentOwnerId: String,
