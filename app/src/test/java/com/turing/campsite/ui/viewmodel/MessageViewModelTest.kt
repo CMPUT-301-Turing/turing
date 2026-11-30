@@ -3,6 +3,7 @@ package com.turing.campsite.ui.viewmodel
 import com.google.firebase.Timestamp
 import com.turing.campsite.data.model.Message
 import com.turing.campsite.data.model.Reservation
+import com.turing.campsite.data.model.User
 import com.turing.campsite.data.repository.CampsiteRepository
 import com.turing.campsite.data.repository.MessageRepository
 import com.turing.campsite.data.repository.ReservationRepository
@@ -29,6 +30,7 @@ class MessageViewModelTest {
 
     private lateinit var repository: MessageRepository
     private lateinit var reservationRepository: ReservationRepository
+    private lateinit var userRepository: UserRepository
     private lateinit var viewModel: MessageViewModel
     private lateinit var question: Message
     private lateinit var answer: Message
@@ -39,10 +41,11 @@ class MessageViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher()) // run background calls right away
         repository = mock(MessageRepository::class.java)
         reservationRepository = mock(ReservationRepository::class.java)
+        userRepository = mock(UserRepository::class.java)
         viewModel = MessageViewModel(
             repository,
             reservationRepository,
-            mock(UserRepository::class.java),
+            userRepository,
             mock(CampsiteRepository::class.java)
         )
         question = Message(id = "m1", reservationId = "r1", fromUserId = "u1", body = "Is there parking?")
@@ -124,5 +127,21 @@ class MessageViewModelTest {
         verify(repository).add(captor.capture() ?: Message())
         assertEquals("owner1", captor.value.toUserId)
         assertEquals("r1", captor.value.reservationId)
+    }
+
+    @Test
+    fun loadLogs_twoChats_oneEntryEachWithNames() = runBlocking<Unit> {
+        val other = Message(id = "m3", reservationId = "r2", fromUserId = "u9", body = "Hi")
+        doReturn(listOf(answer, question, other)).`when`(repository).listAll() // newest first
+        doReturn(Reservation(id = "r1", entrantId = "u1", ownerId = "owner1")).`when`(reservationRepository).get("r1")
+        doReturn(User(id = "owner1", name = "John")).`when`(userRepository).get("owner1")
+
+        viewModel.loadLogs()
+
+        assertEquals(2, viewModel.logs.size)
+        assertEquals("John", viewModel.logs[0].ownerName)
+        assertEquals(answer, viewModel.logs[0].lastMessage) // newest message of r1
+        assertEquals(2, viewModel.logs[0].messageCount)
+        assertEquals("r2", viewModel.logs[1].reservation.id) // reservation not found, still listed
     }
 }

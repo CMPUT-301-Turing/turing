@@ -1,5 +1,6 @@
 /* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-29.
- * Scope: Opening and replying to a reservation chat (US 01.14.01, US 02.12.01).
+ * Scope: Opening and replying to a reservation chat (US 01.14.01, US 02.12.01),
+ *        and the admin message log (US 03.12.01).
  * References: https://firebase.google.com/docs/firestore/security/rules-query
  */
 package com.turing.campsite.ui.viewmodel
@@ -9,10 +10,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.turing.campsite.data.model.Message
 import com.turing.campsite.data.model.Reservation
+import com.turing.campsite.data.model.ReservationStatus
 import com.turing.campsite.data.repository.CampsiteRepository
 import com.turing.campsite.data.repository.MessageRepository
 import com.turing.campsite.data.repository.ReservationRepository
 import com.turing.campsite.data.repository.UserRepository
+
+/**
+ * One reservation chat in the admin message log.
+ *
+ * @property reservation the reservation the chat is about
+ * @property ownerName the campsite owner's name, or empty if unknown
+ * @property entrantName the entrant's name, or empty if unknown
+ * @property campsiteName the reserved campsite's name, or empty if unknown
+ * @property lastMessage the newest message in the chat
+ * @property messageCount how many messages the chat has
+ */
+data class MessageLog(
+    val reservation: Reservation,
+    val ownerName: String,
+    val entrantName: String,
+    val campsiteName: String,
+    val lastMessage: Message,
+    val messageCount: Int
+)
 
 /**
  * Holds chat messages for the reservation chat and the admin message log.
@@ -24,6 +45,7 @@ import com.turing.campsite.data.repository.UserRepository
  * @property otherUserId the uid of the other person in the open chat
  * @property otherUserName the name of the other person in the open chat
  * @property campsiteName the name of the reserved campsite
+ * @property logs one entry per reservation chat, newest first, for the admin
  */
 class MessageViewModel(
     private val repository: MessageRepository = MessageRepository(),
@@ -45,6 +67,9 @@ class MessageViewModel(
         private set
 
     var campsiteName by mutableStateOf("")
+        private set
+
+    var logs by mutableStateOf<List<MessageLog>>(emptyList())
         private set
 
     /**
@@ -101,6 +126,39 @@ class MessageViewModel(
                 body = body
             )
         )
+    }
+
+    /**
+     * Loads every reservation chat for the admin message log (US 03.12.01).
+     *
+     * Messages are grouped by reservation, newest chat first, with the names
+     * of the owner, the entrant and the campsite filled in.
+     */
+    fun loadLogs() {
+        launchCall {
+            // Each person and campsite is only read once
+            val userNames = mutableMapOf<String, String>()
+            val campsiteNames = mutableMapOf<String, String>()
+            suspend fun nameOfUser(uid: String) =
+                userNames.getOrPut(uid) { if (uid.isBlank()) "" else userRepository.get(uid)?.name.orEmpty() }
+            suspend fun nameOfCampsite(id: String) =
+                campsiteNames.getOrPut(id) { if (id.isBlank()) "" else campsiteRepository.get(id)?.name.orEmpty() }
+
+            // listAll is newest first, so the first message of each group is the newest
+            logs = repository.listAll().groupBy { it.reservationId }.map { (reservationId, chat) ->
+                // A deleted reservation still shows its messages, as an inactive chat
+                val found = reservationRepository.get(reservationId)
+                    ?: Reservation(id = reservationId, status = ReservationStatus.CANCELLED)
+                MessageLog(
+                    reservation = found,
+                    ownerName = nameOfUser(found.ownerId),
+                    entrantName = nameOfUser(found.entrantId),
+                    campsiteName = nameOfCampsite(found.campsiteId),
+                    lastMessage = chat.first(),
+                    messageCount = chat.size
+                )
+            }
+        }
     }
 
     /**

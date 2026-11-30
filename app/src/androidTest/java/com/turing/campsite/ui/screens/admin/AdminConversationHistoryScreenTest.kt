@@ -32,7 +32,6 @@ class AdminConversationHistoryScreenTest {
 
         composeTestRule.setContent {
 
-            // sample messages are used, so the normal screen shows
             AdminConversationHistoryScreen(
                 onBackClick = { clicked = true }
             )

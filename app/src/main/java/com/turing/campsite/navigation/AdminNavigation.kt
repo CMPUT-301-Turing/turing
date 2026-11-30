@@ -14,6 +14,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.navigation
 
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
+import com.turing.campsite.ui.viewmodel.MessageViewModel
 import com.turing.campsite.ui.viewmodel.UserViewModel
 
 import android.net.Uri
@@ -153,16 +154,28 @@ fun NavGraphBuilder.adminGraph(
             )
         }
 
-        roleComposable(requiredRole = UserRole.ADMIN, navController = navController, route = Routes.ADMIN_MESSAGE_LOG) {
+        roleComposable(requiredRole = UserRole.ADMIN, navController = navController, route = Routes.ADMIN_MESSAGE_LOG) { backStackEntry ->
+            // Every reservation chat is read from the database
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry(Routes.ADMIN_GRAPH)
+            }
+            val messageViewModel: MessageViewModel = viewModel(parent)
+
+            LaunchedEffect(Unit) {
+                messageViewModel.loadLogs()
+            }
+            ErrorToast(messageViewModel)
+
             AdminMessageLogScreen(
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onConversationClick = { conversationId ->
+                onConversationClick = { reservationId ->
                     navController.navigate(
-                        "${Routes.ADMIN_CONVERSATION_HISTORY}/$conversationId"
+                        "${Routes.ADMIN_CONVERSATION_HISTORY}/${Uri.encode(reservationId)}"
                     )
-                }
+                },
+                logs = messageViewModel.logs
             )
         }
 
@@ -214,12 +227,25 @@ fun NavGraphBuilder.adminGraph(
             )
         }
 
-        roleComposable(requiredRole = UserRole.ADMIN, navController = navController, route = "${Routes.ADMIN_CONVERSATION_HISTORY}/{conversationId}") {
-            // TODO: load the messages of this conversation. Sample messages are shown for now.
+        roleComposable(requiredRole = UserRole.ADMIN, navController = navController, route = "${Routes.ADMIN_CONVERSATION_HISTORY}/{conversationId}") { backStackEntry ->
+            // The conversation id is the reservation id; names come from the loaded log
+            val reservationId = backStackEntry.arguments?.getString("conversationId").orEmpty()
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry(Routes.ADMIN_GRAPH)
+            }
+            val messageViewModel: MessageViewModel = viewModel(parent)
+
+            LaunchedEffect(reservationId) {
+                messageViewModel.loadForReservation(reservationId)
+            }
+            ErrorToast(messageViewModel)
+
             AdminConversationHistoryScreen(
+                messages = messageViewModel.messages.filter { it.reservationId == reservationId },
                 onBackClick = {
                     navController.popBackStack()
-                }
+                },
+                log = messageViewModel.logs.find { it.reservation.id == reservationId }
             )
         }
     }
