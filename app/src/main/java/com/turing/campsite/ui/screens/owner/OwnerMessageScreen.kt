@@ -45,6 +45,7 @@ import com.turing.campsite.data.model.Message
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val ChipBackground = Color(0xFFE8EFE3)
@@ -138,6 +139,7 @@ fun OwnerMessageScreen(
             Text(
                 text = otherUserName,
                 fontSize = 23.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )

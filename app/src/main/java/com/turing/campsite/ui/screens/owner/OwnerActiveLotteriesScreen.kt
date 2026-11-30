@@ -35,6 +35,7 @@ import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.ui.components.CampsiteCard
 import com.turing.campsite.ui.components.LotteryCard
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
+import com.turing.campsite.ui.theme.Fraunces
 
 @Composable
 fun OwnerActiveLotteriesScreen(
@@ -79,6 +80,7 @@ fun OwnerActiveLotteriesScreen(
             Text(
                 text = "Active Lotteries",
                 fontSize = 22.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
