@@ -119,8 +119,28 @@ fun NavGraphBuilder.ownerGraph(
             )
         }
 
-        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_EDIT_CAMPSITE) {
+//        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_EDIT_CAMPSITE) {
+//            OwnerEditCampsiteScreen(
+//                onBackClick = {
+//                    navController.popBackStack()
+//                }
+//            )
+//        }
+        roleComposable(
+            requiredRole = UserRole.OWNER,
+            navController = navController,
+            route = "${Routes.OWNER_EDIT_CAMPSITE}/{campsiteId}"
+        ) { backStackEntry ->
+            val campsiteId = backStackEntry.arguments?.getString("campsiteId").orEmpty()
+
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry("ownerGraph")
+            }
+            val shared: CampsiteViewModel = viewModel(parent)
+
             OwnerEditCampsiteScreen(
+                campsiteId = campsiteId,
+                campsiteViewModel = shared,
                 onBackClick = {
                     navController.popBackStack()
                 }
@@ -142,7 +162,7 @@ fun NavGraphBuilder.ownerGraph(
                     navController.popBackStack()
                 },
                 onEditClick = {
-                    navController.navigate(Routes.OWNER_EDIT_CAMPSITE)
+                    navController.navigate("${Routes.OWNER_EDIT_CAMPSITE}/$campsiteId")
                 },
                 onQRCodeClick = {
                     // Append the campsiteId to the route
