@@ -24,6 +24,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,14 +37,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +75,7 @@ private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
 private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
+private val StarColor = Color(0xFFC19A49)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,10 +94,9 @@ fun EntrantCampsiteDetailsScreen(
     }
     var showLeaveCommentBox by remember { mutableStateOf(false) }
     var campsite_comment by remember { mutableStateOf("") }
-    var campsite_rating by remember { mutableStateOf(1) }
+    var campsite_rating by remember { mutableStateOf(0) } // 0 until a star is tapped
     val sheetState = rememberModalBottomSheetState()//
     val scope = rememberCoroutineScope()//
-    var sliderValue by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(campsiteId, currentEntrantId) {
         campsiteViewModel.select(campsiteId)
@@ -209,17 +209,22 @@ fun EntrantCampsiteDetailsScreen(
                         color = PrimaryColor
                     )
                 }
+                // Tap a star to pick a rating from 1 to 5
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rating: ${sliderValue.toInt()}")
-
-                    Slider(
-                        value= sliderValue,
-                        onValueChange= {sliderValue = it},
-                        valueRange = 1f..5f,
-                        steps= 3
-                    )
-
-
+                    Text("Rating: ")
+                    (1..5).forEach { star ->
+                        IconButton(onClick = { campsite_rating = star }) {
+                            Icon(
+                                imageVector = if (star <= campsite_rating) {
+                                    Icons.Filled.Star
+                                } else {
+                                    Icons.Outlined.StarBorder
+                                },
+                                contentDescription = "$star star" + if (star == 1) "" else "s",
+                                tint = StarColor
+                            )
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Comment: ")
@@ -260,7 +265,6 @@ fun EntrantCampsiteDetailsScreen(
                             }
                         }
 
-                        campsite_rating= sliderValue.toInt()
                         // connected
                         campsiteViewModel.addReview(
                             campsiteId = campsiteId,
@@ -273,6 +277,7 @@ fun EntrantCampsiteDetailsScreen(
 
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = campsite_rating > 0,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PrimaryColor,
                         contentColor = Color.White
