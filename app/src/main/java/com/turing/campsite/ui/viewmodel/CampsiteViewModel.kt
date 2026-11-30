@@ -224,4 +224,13 @@ class CampsiteViewModel(
             reviews = repository.listReviews(campsiteId)
         }
     }
+
+    fun loadByIds(campsiteIds: List<String>){
+        launchCall {
+            campsites = campsiteIds.distinct()
+                .mapNotNull { id ->
+                    repository.get(id)
+                }
+        }
+    }
 }

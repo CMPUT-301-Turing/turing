@@ -115,9 +115,9 @@ class LotteryRepository {
      * @param owner the uid of the owner
      * @return the lotteries whose owner matches
      */
-    suspend fun listByOwner(ownerReference: DocumentReference): List<Lottery> {
+    suspend fun listByOwner(ownerId: String): List<Lottery> {
         val snapshot = lotteries
-            .whereEqualTo("ownerId", ownerReference)
+            .whereEqualTo("ownerId", ownerId)
             .get()
             .await()
 
@@ -230,12 +230,6 @@ class LotteryRepository {
         }
     }
 
-    suspend fun listByOwner(owner: String?): List<Lottery>{
-        val snapshot = lotteries.whereEqualTo("ownerId",owner).get().await()
-        return snapshot.documents.mapNotNull { doc ->
-            doc.toObject(Lottery::class.java)?.also {it.id = doc.id}
-        }
-    }
 /**
     suspend fun openParticipant(owner: String?): List<Lottery>{
         val snapshot= lotteries.whereArrayContains(ownerList, owner).get.await()
@@ -276,5 +270,30 @@ class LotteryRepository {
             .document(entrantId)
             .update("result", result.name)
             .await()
+    }
+
+    suspend fun updateMulti(
+        lotteryId: String,
+        campsiteIds: List<String>,
+        ownerList: List<String>
+    ){
+        lotteries.document(lotteryId).update(
+            mapOf(
+                "campsiteID" to campsiteIds,
+                "ownerList" to ownerList
+            )
+        ).await()
+    }
+
+    suspend fun listByParticipant(ownerId: String): List<Lottery>{
+        val snapshot = lotteries
+            .whereArrayContains("ownerList", ownerId)
+            .get()
+            .await()
+        return snapshot.documents.mapNotNull { doc ->
+            doc.toObject(Lottery::class.java)?.also{
+                it.id = doc.id
+            }
+        }
     }
 }
