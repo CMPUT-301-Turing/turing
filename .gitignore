@@ -28,3 +28,7 @@ Thumbs.db
 *.tmp
 *.swp
 *~
+
+# Cloud Functions
+functions/venv/
+__pycache__/
