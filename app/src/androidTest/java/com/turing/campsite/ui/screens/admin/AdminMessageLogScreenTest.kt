@@ -12,14 +12,38 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import com.turing.campsite.data.model.Message
+import com.turing.campsite.data.model.Reservation
+import com.turing.campsite.data.model.ReservationStatus
+import com.turing.campsite.ui.viewmodel.MessageLog
 
 
 /**
  * AdminMessageLogScreen UI test
  *
- * Testing the functionality of buttons and the hardcoded data filters...
+ * Testing the functionality of buttons and the reservation filters
  */
 class AdminMessageLogScreenTest {
+
+    // one chat about an active reservation and one about a finished stay
+    private val logs = listOf(
+        MessageLog(
+            reservation = Reservation(id = "r1", status = ReservationStatus.ACTIVE),
+            ownerName = "John Smith",
+            entrantName = "Jane Doe",
+            campsiteName = "Banff Campsite",
+            lastMessage = Message(id = "m1", body = "Perfect, see you at 3 PM tomorrow! Thanks for your help."),
+            messageCount = 4
+        ),
+        MessageLog(
+            reservation = Reservation(id = "r2", status = ReservationStatus.COMPLETED),
+            ownerName = "Ann Lee",
+            entrantName = "Bob Ray",
+            campsiteName = "Lake Camp",
+            lastMessage = Message(id = "m2", body = "Glad you enjoyed your stay."),
+            messageCount = 2
+        )
+    )
 
     // ...
     @get:Rule
@@ -35,7 +59,8 @@ class AdminMessageLogScreenTest {
             AdminMessageLogScreen(
                 onBackClick = {},
 
-                onConversationClick = {}
+                onConversationClick = {},
+                logs = logs
             )
         }
 
@@ -71,7 +96,8 @@ class AdminMessageLogScreenTest {
 
             AdminMessageLogScreen(
                 onBackClick = { backWasClicked = true },
-                onConversationClick = {}
+                onConversationClick = {},
+                logs = logs
             )
         }
 
@@ -95,20 +121,20 @@ class AdminMessageLogScreenTest {
             AdminMessageLogScreen(
                 onBackClick = {},
 
-                onConversationClick = { id -> clickedId = id }
+                onConversationClick = { id -> clickedId = id },
+                logs = logs
             )
         }
 
         // click first owner
         composeTestRule.onNodeWithText("Perfect, see you at 3 PM tomorrow! Thanks for your help.").performClick()
 
-        // check if it passed the message
-        assertEquals("message-1", clickedId)
+        // check if it passed the reservation id
+        assertEquals("r1", clickedId)
     }
 
     /**
-     * Test that the filter buttons can be clicked and the list stays on screen.
-     * Messages have no reservation status yet, so the filters do not hide anything.
+     * Test that the filters show chats by reservation status
      */
     @Test
     fun adminMessageLogScreen_filterButtonsCanBeClicked() {
@@ -116,16 +142,19 @@ class AdminMessageLogScreenTest {
         composeTestRule.setContent {
             AdminMessageLogScreen(
                 onBackClick = {},
-                onConversationClick = {}
+                onConversationClick = {},
+                logs = logs
             )
         }
 
-        // click each filter button
+        // active only shows the active reservation's chat
         composeTestRule.onNodeWithText("Active Reservations").performClick()
-        composeTestRule.onNodeWithText("Inactive Reservations").performClick()
-        composeTestRule.onNodeWithText("All").performClick()
-
-        // the newest message is still there
         composeTestRule.onNodeWithText("Perfect, see you at 3 PM tomorrow! Thanks for your help.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Glad you enjoyed your stay.").assertDoesNotExist()
+
+        // inactive only shows the finished stay's chat
+        composeTestRule.onNodeWithText("Inactive Reservations").performClick()
+        composeTestRule.onNodeWithText("Glad you enjoyed your stay.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Perfect, see you at 3 PM tomorrow! Thanks for your help.").assertDoesNotExist()
     }
 }

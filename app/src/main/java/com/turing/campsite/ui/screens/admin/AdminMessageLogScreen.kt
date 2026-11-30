@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,10 +43,11 @@ import androidx.compose.ui.unit.sp
 
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.ui.components.FilterChip
-import com.turing.campsite.data.model.Message
+import com.turing.campsite.data.model.Reservation
+import com.turing.campsite.data.model.ReservationStatus
+import com.turing.campsite.ui.viewmodel.MessageLog
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 private val PageBackground = Color(0xFFF6F4ED)
@@ -62,70 +65,51 @@ private enum class MessageLogFilter(val label: String) {
     INACTIVE("Inactive Reservations")
 }
 
-/**
- * Sample conversations for the administrator's message log.
- */
-private val sampleMessageLogs = listOf(
-    Message(
-        id = "message-1",
-        body = "Perfect, see you at 3 PM tomorrow! Thanks for your help.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 3600000)),
-        fromUserId = "owner-1"
-    ),
-    Message(
-        id = "message-2",
-        body = "The gate code is in your arrival guide.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 7200000)),
-        fromUserId = "owner-2"
-    ),
-    Message(
-        id = "message-3",
-        body = "Thanks! We'll bring our own firewood.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 10800000)),
-        fromUserId = "owner-3"
-    ),
-    Message(
-        id = "message-4",
-        body = "Yes, parking is beside your reserved pitch.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 14400000)),
-        fromUserId = "owner-4"
-    ),
-    Message(
-        id = "message-5",
-        body = "Thank you again for staying with us!",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 18000000)),
-        fromUserId = "owner-5"
-    ),
-    Message(
-        id = "message-6",
-        body = "Glad you enjoyed your stay.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 21600000)),
-        fromUserId = "owner-6"
-    )
-)
-
 private fun formatTime(timestamp: Timestamp?): String {
     if (timestamp == null) return ""
-    return SimpleDateFormat("HH:mm", Locale.getDefault()).format(timestamp.toDate())
+    return SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(timestamp.toDate())
+}
+
+/**
+ * The campsite name and stay dates of a reservation, for example
+ * "Banff Campsite · 25 Oct – 27 Oct".
+ */
+internal fun reservationLabel(campsiteName: String, reservation: Reservation): String {
+    val format = SimpleDateFormat("d MMM", Locale.getDefault())
+    val dates = listOfNotNull(reservation.startDate, reservation.endDate)
+        .joinToString(" – ") { format.format(it.toDate()) }
+    return listOf(campsiteName.ifBlank { "Unknown campsite" }, dates)
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
 }
 
 /**
  * Administrator's read-only message log.
  *
- * Displays conversations associated with reservations.
- * Filtering operates on temporary sample data.
- * Selecting a conversation invokes the navigation callback.
+ * Displays one card per reservation chat, newest first (US 03.12.01).
+ * Active Reservations shows chats about reservations that still stand.
+ * Selecting a conversation passes its reservation id to the callback.
+ *
+ * @param logs the reservation chats to show
  */
 @Composable
 fun AdminMessageLogScreen(
     onBackClick: () -> Unit,
-    onConversationClick: (String) -> Unit
+    onConversationClick: (String) -> Unit,
+    logs: List<MessageLog> = emptyList()
 ) {
     var selectedFilter by remember {
         mutableStateOf(MessageLogFilter.ALL)
     }
 
-    val visibleLogs = sampleMessageLogs
+    val visibleLogs = logs.filter { log ->
+        val active = log.reservation.status == ReservationStatus.ACTIVE
+        when (selectedFilter) {
+            MessageLogFilter.ALL -> true
+            MessageLogFilter.ACTIVE -> active
+            MessageLogFilter.INACTIVE -> !active
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -220,7 +204,7 @@ fun AdminMessageLogScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "October 24, 2026",
+                text = if (visibleLogs.size == 1) "1 conversation" else "${visibleLogs.size} conversations",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = PrimaryColor
@@ -235,21 +219,38 @@ fun AdminMessageLogScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // Start at the newest chat, also when a new one arrives on top
+        val listState = rememberLazyListState()
+        LaunchedEffect(visibleLogs.firstOrNull()?.reservation?.id) {
+            listState.scrollToItem(0)
+        }
+
         // Conversation list
         LazyColumn(
+            state = listState,
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(
                 items = visibleLogs,
-                key = { it.id }
-            ) { message ->
+                key = { it.reservation.id }
+            ) { log ->
                 MessageLogCard(
-                    message = message,
+                    log = log,
                     onClick = {
-                        onConversationClick(message.id)
+                        onConversationClick(log.reservation.id)
                     }
                 )
+            }
+
+            if (visibleLogs.isEmpty()) {
+                item {
+                    Text(
+                        text = "No messages yet",
+                        fontSize = 12.sp,
+                        color = SecondaryText
+                    )
+                }
             }
 
             item {
@@ -276,7 +277,7 @@ fun AdminMessageLogScreen(
  */
 @Composable
 private fun MessageLogCard(
-    message: Message,
+    log: MessageLog,
     onClick: () -> Unit
 ) {
     Surface(
@@ -309,7 +310,7 @@ private fun MessageLogCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Owner: John Smith →",
+                        text = "Owner: ${log.ownerName.ifBlank { "Unknown" }} →",
                         modifier = Modifier.weight(1f),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -321,14 +322,14 @@ private fun MessageLogCard(
                     Spacer(modifier = Modifier.width(6.dp))
 
                     Text(
-                        text = formatTime(message.createdAt),
+                        text = formatTime(log.lastMessage.createdAt),
                         fontSize = 10.sp,
                         color = SecondaryText
                     )
                 }
 
                 Text(
-                    text = "Entrant: Jane Doe",
+                    text = "Entrant: ${log.entrantName.ifBlank { "Unknown" }}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = PrimaryColor
@@ -340,7 +341,7 @@ private fun MessageLogCard(
                     color = ChipBackground
                 ) {
                     Text(
-                        text = "Banff Campsite · Oct 25–27",
+                        text = reservationLabel(log.campsiteName, log.reservation),
                         modifier = Modifier.padding(
                             horizontal = 6.dp,
                             vertical = 3.dp
@@ -352,7 +353,7 @@ private fun MessageLogCard(
 
                 // Most recent message
                 Text(
-                    text = message.body,
+                    text = log.lastMessage.body,
                     fontSize = 11.sp,
                     color = SecondaryText,
                     maxLines = 1,
