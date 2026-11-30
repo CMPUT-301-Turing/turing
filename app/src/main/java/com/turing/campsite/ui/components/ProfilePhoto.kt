@@ -25,7 +25,9 @@ import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,28 +37,41 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import android.util.LruCache
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.repository.ImageStorage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.URL
+import java.security.MessageDigest
 import kotlin.math.roundToInt
 
 private val PhotoBackground = Color(0xFFE8EFE3)
 private val CampsitePhotoBackground = Color(0xFF82967A)
 
-// Photos are saved as small JPEGs, well under Firestore's 1 MB limit for
-// one document. Profile photos are 256 x 256 (about 20-40 KB), campsite
-// photos are at most 720 on the long side (about 60-120 KB)
-private const val PHOTO_SIZE = 256
-private const val CAMPSITE_PHOTO_SIZE = 720
+// Photos are uploaded to Firebase Storage as JPEGs. Profile photos are
+// 512 x 512 (about 50-100 KB), campsite photos are at most 1600 on the long
+// side (about 200-500 KB), well under the 5 MB limit in storage.rules
+private const val PHOTO_SIZE = 512
+private const val CAMPSITE_PHOTO_SIZE = 1600
+private const val JPEG_QUALITY = 85
+
+// Photos already shown this session, up to 1/8 of the app's memory
+private val photoCache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+    override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+}
 
 /**
  * Round profile photo, or a person icon when the user has no photo.
  *
- * @param image the photo as a Base64 JPEG, or empty for no photo
+ * @param image the photo's Storage link (or an older Base64 photo), or empty for no photo
  * @param size the width and height of the circle
  */
 @Composable
 fun ProfilePhoto(image: String, size: Dp, modifier: Modifier = Modifier) {
-    val bitmap = remember(image) { decodeImage(image) }
+    val bitmap = rememberImage(image)
 
     Box(
         modifier = modifier
@@ -86,12 +101,12 @@ fun ProfilePhoto(image: String, size: Dp, modifier: Modifier = Modifier) {
 /**
  * Campsite photo, or a tree icon when the campsite has no photo.
  *
- * @param image the photo as a Base64 JPEG, or empty for no photo
+ * @param image the photo's Storage link (or an older Base64 photo), or empty for no photo
  * @param iconSize the size of the icon shown when there is no photo
  */
 @Composable
 fun CampsitePhoto(image: String, modifier: Modifier = Modifier, iconSize: Dp = 36.dp) {
-    val bitmap = remember(image) { decodeImage(image) }
+    val bitmap = rememberImage(image)
 
     Box(
         modifier = modifier
@@ -118,6 +133,40 @@ fun CampsitePhoto(image: String, modifier: Modifier = Modifier, iconSize: Dp = 3
 }
 
 /**
+ * Loads a photo for display.
+ *
+ * Storage links are downloaded in the background and kept on the phone, so
+ * each photo is only downloaded once. Older Base64 photos are decoded as before.
+ *
+ * @param image the photo's Storage link, an older Base64 photo, or empty
+ * @return the image, or null while loading, when there is no photo, or if it can't be read
+ */
+@Composable
+fun rememberImage(image: String): ImageBitmap? {
+    val context = LocalContext.current
+    val bitmap by produceState(initialValue = photoCache.get(image)?.asImageBitmap(), image) {
+        // The state outlives a change of photo, so start again from the new one
+        value = photoCache.get(image)?.asImageBitmap()
+        if (value != null || image.isBlank()) return@produceState
+        value = withContext(Dispatchers.IO) {
+            if (!image.startsWith("https://")) return@withContext decodeImage(image)
+            runCatching {
+                // The file name is a hash of the link, so a new photo gets a new file
+                val name = MessageDigest.getInstance("SHA-1").digest(image.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+                val file = File(context.cacheDir, "photos/$name.jpg")
+                if (!file.exists()) {
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(URL(image).readBytes())
+                }
+                BitmapFactory.decodeFile(file.path)?.also { photoCache.put(image, it) }?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    return bitmap
+}
+
+/**
  * Turns a saved Base64 photo back into an image.
  *
  * @return the image, or null if there is no photo or it can't be read
@@ -133,36 +182,40 @@ fun decodeImage(image: String): ImageBitmap? {
 }
 
 /**
- * Shrinks a picked photo to a small square JPEG and turns it into Base64
- * text, so it can be saved in the user's Firestore document.
+ * Shrinks a picked photo to a square JPEG and uploads it to Firebase Storage,
+ * so its link can be saved in the user's Firestore document.
  *
- * This reads the file, so call it off the main thread.
+ * This reads the file and uploads it, so call it off the main thread.
  *
  * @param uri the photo returned by the photo picker
- * @return the photo as Base64 text, or null if it can't be read
+ * @return the photo's Storage link, or null if it can't be read or uploaded
  */
 fun encodeProfileImage(context: Context, uri: Uri): String? =
-    encodeImage(context, uri, PHOTO_SIZE, square = true)
+    shrinkImage(context, uri, PHOTO_SIZE, square = true)?.let {
+        runCatching { ImageStorage.uploadProfilePhoto(it) }.getOrNull()
+    }
 
 /**
- * Shrinks a picked campsite photo, keeping its shape, and turns it into
- * Base64 text, so it can be saved in the campsite's Firestore document.
+ * Shrinks a picked campsite photo, keeping its shape, and uploads it to
+ * Firebase Storage, so its link can be saved in the campsite's document.
  *
- * This reads the file, so call it off the main thread.
+ * This reads the file and uploads it, so call it off the main thread.
  *
  * @param uri the photo returned by the photo picker
- * @return the photo as Base64 text, or null if it can't be read
+ * @return the photo's Storage link, or null if it can't be read or uploaded
  */
 fun encodeCampsiteImage(context: Context, uri: Uri): String? =
-    encodeImage(context, uri, CAMPSITE_PHOTO_SIZE, square = false)
+    shrinkImage(context, uri, CAMPSITE_PHOTO_SIZE, square = false)?.let {
+        runCatching { ImageStorage.uploadCampsitePhoto(it) }.getOrNull()
+    }
 
 /**
- * Reads a photo, turns it upright, shrinks it and returns it as Base64 JPEG.
+ * Reads a photo, turns it upright, shrinks it and returns it as JPEG bytes.
  *
  * @param size the width and height of a square photo, or the long side otherwise
  * @param square true to cut the middle square out of the photo
  */
-private fun encodeImage(context: Context, uri: Uri, size: Int, square: Boolean): String? {
+private fun shrinkImage(context: Context, uri: Uri, size: Int, square: Boolean): ByteArray? {
     val resolver = context.contentResolver
     return try {
         // Read only the size first, so a big camera photo isn't loaded at full size
@@ -222,8 +275,8 @@ private fun encodeImage(context: Context, uri: Uri, size: Int, square: Boolean):
         }
 
         val output = ByteArrayOutputStream()
-        small.compress(Bitmap.CompressFormat.JPEG, 80, output)
-        Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+        small.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+        output.toByteArray()
     } catch (e: Exception) {
         null
     }

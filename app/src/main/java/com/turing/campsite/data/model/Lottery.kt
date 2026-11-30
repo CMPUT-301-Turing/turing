@@ -68,6 +68,7 @@ data class Lottery(
     fun isRegistrationOpen(now: Timestamp = Timestamp.now()): Boolean {
         val start = registrationStart ?: return false
         val end = registrationEnd ?: return false
-        return status.equals("active", ignoreCase = true) && now >=start && now <= end
+        val isOpen = status.equals(LotteryStatus.OPEN.name, ignoreCase = true) ||status.equals("active", ignoreCase = true)
+        return isOpen && now >= start && now <= end
     }
 }

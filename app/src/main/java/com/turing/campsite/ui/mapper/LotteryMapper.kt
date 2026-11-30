@@ -16,7 +16,6 @@ fun LotteryFormData.toLottery(ownerId: String, campsites: List<String>): Lottery
             stat = "Closed"
         }
     }
-
     if (numberOfWinners == ""){
         return Lottery(
             name = name,
@@ -32,7 +31,6 @@ fun LotteryFormData.toLottery(ownerId: String, campsites: List<String>): Lottery
             status = stat
         )
     }
-
     return Lottery(
         name = name,
         ownerId = ownerId,
@@ -44,6 +42,41 @@ fun LotteryFormData.toLottery(ownerId: String, campsites: List<String>): Lottery
         winnerCount = numberOfWinners.toInt(),
         lotteryCap = lotteryCapacity.toIntOrNull() ?: 0,
         capOn = maximumCapacityEnabled,
-        status = stat
+        status = stat,
+        multi = multi,
+        ownerList = ownersList
+    )
+}
+fun LotteryFormData.toUpdatedLottery(
+    existing: Lottery
+): Lottery{
+    return existing.copy(
+        name = name,
+        campsiteID = selectedCampsiteIds.toList(),
+        registrationStart = registrationStart ?: existing.registrationStart,
+        registrationEnd = registrationEnd ?: existing.registrationEnd,
+        bookingStart = bookingStart  ?: existing.bookingStart,
+        bookingEnd = bookingEnd  ?: existing.bookingEnd,
+        winnerCount = numberOfWinners.toIntOrNull() ?: existing.winnerCount,
+        lotteryCap = lotteryCapacity.toIntOrNull() ?: existing.lotteryCap,
+        capOn = maximumCapacityEnabled,
+        ownerList = ownersList,
+        multi = multi
+    )
+}
+fun Lottery.toLotteryFormData(): LotteryFormData {
+    return LotteryFormData(
+        ownerId = ownerId,
+        selectedCampsiteIds = campsiteID.toSet(),
+        registrationStart = registrationStart,
+        registrationEnd = registrationEnd,
+        bookingStart = bookingStart,
+        bookingEnd = bookingEnd,
+        numberOfWinners = winnerCount.toString(),
+        maximumCapacityEnabled = capOn,
+        lotteryCapacity = lotteryCap.toString(),
+        ownerList,
+        name = name,
+        multi = multi
     )
 }

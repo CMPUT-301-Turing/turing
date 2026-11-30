@@ -1,6 +1,7 @@
-/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
- * Scope: Entrant lottery membership, join/leave actions and operation feedback (#23).
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-30.
+ * Scope: Preserve lottery operation feedback while integrating winner booking and waitlist actions.
  */
+
 /*
  * AI Assistance Disclosure
  *
@@ -26,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,16 +38,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,36 +71,40 @@ import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
 import kotlinx.coroutines.launch
 
+import com.turing.campsite.data.model.EntryResult
+import com.turing.campsite.ui.theme.Fraunces
+
+
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
 private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
+private val StarColor = Color(0xFFC19A49)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EntrantCampsiteDetailsScreen(
-        campsiteViewModel: CampsiteViewModel,
-        lotteryViewModel: LotteryViewModel,
-        campsiteId: String,
-        onBackClick: () -> Unit,
-        onEnterLotteryClick: () -> Unit = {}
-    ) {
-        val campsite = campsiteViewModel.selectedCampsite
-        val currentEntrantId = LocalCurrentUid.current
-        val currentLot = lotteryViewModel.selectedLottery
-        var showLeaveCommentBox by remember { mutableStateOf(false) }
-        var campsite_comment by remember { mutableStateOf("") }
-        var campsite_rating by remember { mutableStateOf(1) }
-        val sheetState = rememberModalBottomSheetState()//
-        val scope = rememberCoroutineScope()//
-        var sliderValue by remember { mutableFloatStateOf(1f) }
-
-    LaunchedEffect(campsiteId) {
-        campsiteViewModel.select(campsiteId)
+    campsiteViewModel: CampsiteViewModel,
+    lotteryViewModel: LotteryViewModel,
+    campsiteId: String,
+    onBackClick: () -> Unit,
+    onEnterLotteryClick: (String) -> Unit = {}
+) {
+    val campsite = campsiteViewModel.selectedCampsite
+    val currentEntrantId = LocalCurrentUid.current
+    val currentLot = lotteryViewModel.selectedLottery
+    val currentEntry = lotteryViewModel.entries.firstOrNull {
+        it.entrantId == currentEntrantId
     }
+    var showLeaveCommentBox by remember { mutableStateOf(false) }
+    var campsite_comment by remember { mutableStateOf("") }
+    var campsite_rating by remember { mutableStateOf(0) } // 0 until a star is tapped
+    val sheetState = rememberModalBottomSheetState()//
+    val scope = rememberCoroutineScope()//
 
     LaunchedEffect(campsiteId, currentEntrantId) {
+        campsiteViewModel.select(campsiteId)
         lotteryViewModel.selectWithCampID(campsiteId, currentEntrantId)
     }
 
@@ -131,6 +137,7 @@ fun EntrantCampsiteDetailsScreen(
             Text(
                 text = "Campsites",
                 fontSize = 20.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -165,27 +172,31 @@ fun EntrantCampsiteDetailsScreen(
 
             EntrantLotterySection(
                 onEnterLotteryClick = {
-                    currentLot?.let { lottery ->
-                        lotteryViewModel.join(lottery.id, currentEntrantId)
-                        onEnterLotteryClick()
-                    }
-                },
-                onLeaveLotteryClick = {
-                    currentLot?.let { lottery ->
-                        lotteryViewModel.leave(lottery.id, currentEntrantId)
+                    val actualLotteryId = currentLot?.id
+
+                    if (actualLotteryId != null) {
+                        if (currentEntry?.result == EntryResult.WON) {
+                            onEnterLotteryClick(actualLotteryId)
+                        } else if (currentEntry == null && currentEntrantId.isNotBlank()) {
+                            lotteryViewModel.join(
+                                lotteryId = actualLotteryId,
+                                entrantId = currentEntrantId
+                            )
+                        }
                     }
                 },
                 selected = campsite,
                 selectedlot = currentLot,
-                hasJoined = lotteryViewModel.hasJoined,
+                entryResult = currentEntry?.result,
                 isLoading = lotteryViewModel.isLoading,
-                errorMessage = lotteryViewModel.errorMessage
+                errorMessage = lotteryViewModel.errorMessage,
+                onLeaveClick = { currentLot?.let { lotteryViewModel.leave(it.id, currentEntrantId) } }
             )
         }
     }
     if (showLeaveCommentBox){
         ModalBottomSheet(
-            onDismissRequest = {showLeaveCommentBox=false},
+            onDismissRequest = { showLeaveCommentBox=false },
             sheetState = sheetState,
             containerColor = PageBackground,
             contentColor = SecondaryText
@@ -207,17 +218,22 @@ fun EntrantCampsiteDetailsScreen(
                         color = PrimaryColor
                     )
                 }
+                // Tap a star to pick a rating from 1 to 5
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rating: $sliderValue")
-
-                    Slider(
-                        value= sliderValue,
-                        onValueChange= {sliderValue = it},
-                        valueRange = 1f..5f,
-                        steps= 3
-                    )
-
-
+                    Text("Rating: ")
+                    (1..5).forEach { star ->
+                        IconButton(onClick = { campsite_rating = star }) {
+                            Icon(
+                                imageVector = if (star <= campsite_rating) {
+                                    Icons.Filled.Star
+                                } else {
+                                    Icons.Outlined.StarBorder
+                                },
+                                contentDescription = "$star star" + if (star == 1) "" else "s",
+                                tint = StarColor
+                            )
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Comment: ")
@@ -258,7 +274,6 @@ fun EntrantCampsiteDetailsScreen(
                             }
                         }
 
-                        campsite_rating= sliderValue.toInt()
                         // connected
                         campsiteViewModel.addReview(
                             campsiteId = campsiteId,
@@ -271,6 +286,7 @@ fun EntrantCampsiteDetailsScreen(
 
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = campsite_rating > 0,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PrimaryColor,
                         contentColor = Color.White
@@ -287,13 +303,27 @@ fun EntrantCampsiteDetailsScreen(
 @Composable
 private fun EntrantLotterySection(
     onEnterLotteryClick: () -> Unit,
-    onLeaveLotteryClick: () -> Unit,
     selected: Campsite?,
     selectedlot: Lottery?,
-    hasJoined: Boolean,
+    entryResult: EntryResult?,
     isLoading: Boolean,
-    errorMessage: String?
+    errorMessage: String?,
+    onLeaveClick: () -> Unit
 ) {
+    val lotteryIsOpen = selectedlot?.isRegistrationOpen() == true
+    val hasWon = entryResult == EntryResult.WON
+    val canJoin = selected != null &&
+            lotteryIsOpen &&
+            selectedlot != null &&
+            entryResult == null
+
+    val buttonText = when (entryResult) {
+        EntryResult.WON -> "Book reservation"
+        EntryResult.PENDING -> "Waiting for results"
+        EntryResult.LOST -> "Not selected"
+        EntryResult.DECLINED -> "Entry declined"
+        null -> if (lotteryIsOpen) "Enter lottery" else "Lottery closed"
+    }
 
     Column(
         modifier = Modifier
@@ -314,13 +344,14 @@ private fun EntrantLotterySection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (selected?.statusLabel == "Active") {
+                if (lotteryIsOpen) {
                     Text(
                         text = "•  Lottery open",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = PrimaryColor
                     )
+
                     val registrationEnd = selectedlot?.registrationEnd
 
                     if (registrationEnd == null) {
@@ -341,36 +372,23 @@ private fun EntrantLotterySection(
                             color = SecondaryText
                         )
                     }
-                }
-                else{
+                } else {
                     Text(
-                        text = "No lottery open next time? Join the waitlist to hear when entries reopen.",
-                        modifier = Modifier.fillMaxWidth(),
+                        text = "No lottery currently open.",
                         fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        textAlign = TextAlign.Center,
                         color = SecondaryText
                     )
                 }
-                /**
-                Text(
-                    text = "•  Lottery open",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = PrimaryColor
-                )
-
-                Text(
-                    text = "Closes 26 Oct",
-                    fontSize = 11.sp,
-                    color = SecondaryText
-                )
-                **/
             }
 
             Text(
-                text = if (hasJoined) "You are on this lottery's waiting list."
-                    else "Enter for a chance to book your woodland stay.",
+                text = when (entryResult) {
+                    EntryResult.WON -> "Congratulations! You can now book your campsite."
+                    EntryResult.PENDING -> "Your entry has been submitted. Wait for the lottery results."
+                    EntryResult.LOST -> "Your lottery entry was not selected."
+                    EntryResult.DECLINED -> "You declined this lottery reservation."
+                    null -> "Enter for a chance to book your woodland stay."
+                },
                 fontSize = 12.sp,
                 color = SecondaryText
             )
@@ -380,9 +398,8 @@ private fun EntrantLotterySection(
             }
 
             Button(
-                onClick = if (hasJoined) onLeaveLotteryClick else onEnterLotteryClick,
-                enabled = !isLoading && selectedlot != null &&
-                    (hasJoined || selectedlot.isRegistrationOpen()),
+                onClick = onEnterLotteryClick,
+                enabled = !isLoading && (canJoin || hasWon),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -392,11 +409,7 @@ private fun EntrantLotterySection(
                 )
             ) {
                 Text(
-                    text = when {
-                        isLoading -> "Please wait..."
-                        hasJoined -> "Leave lottery"
-                        else -> "Enter lottery"
-                    },
+                    text = if (isLoading) "Please wait..." else buttonText,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -408,6 +421,18 @@ private fun EntrantLotterySection(
                     contentDescription = null,
                     modifier = Modifier.size(19.dp)
                 )
+            }
+
+            // Entrants can leave the waitlist until registration closes (US 01.02.02)
+            if (entryResult == EntryResult.PENDING && lotteryIsOpen) {
+                OutlinedButton(
+                    onClick = onLeaveClick,
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(9.dp)
+                ) {
+                    Text("Leave waitlist", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryColor)
+                }
             }
 
             Text(

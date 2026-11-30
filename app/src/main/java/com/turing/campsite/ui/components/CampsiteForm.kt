@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.repository.ImageStorage
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
@@ -52,6 +53,7 @@ import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material.icons.filled.Check
+import com.turing.campsite.ui.theme.Fraunces
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
@@ -107,6 +109,7 @@ fun CampsiteForm(
     }
 
     val isEditing = mode == CampsiteFormMode.EDIT
+    val scope = rememberCoroutineScope()
     var validationAttempted by remember(initialData) { mutableStateOf(false) }
     val validationError = if (isEditing) {
         when {
@@ -165,6 +168,7 @@ fun CampsiteForm(
             Text(
                 text = title,
                 fontSize = 22.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -190,6 +194,9 @@ fun CampsiteForm(
             CampsiteImageSection(
                 image = formData.image,
                 onImageChange = {
+                    // A photo picked earlier in this form and never saved isn't needed any more
+                    val unsaved = formData.image
+                    if (unsaved != initialData.image) scope.launch { ImageStorage.delete(unsaved) }
                     formData = formData.copy(image = it)
                 }
             )
@@ -324,9 +331,10 @@ private fun CampsiteFormSection(
  * Image area.
  *
  * Tapping the empty box or Change Image opens the photo picker. The photo is
- * shrunk and kept in the form until the campsite is saved.
+ * shrunk and uploaded right away, and its link is kept in the form until the
+ * campsite is saved.
  *
- * @param image the photo as a Base64 JPEG, or empty for no photo
+ * @param image the photo's Storage link, or empty for no photo
  * @param onImageChange called with a new photo, or empty to remove it
  */
 @Composable

@@ -51,6 +51,7 @@ import com.turing.campsite.data.model.User
 import com.turing.campsite.ui.components.ProfilePhoto
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -158,6 +159,7 @@ fun UserProfileScreen(
             Text(
                 text = "Your profile",
                 fontSize = 24.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )

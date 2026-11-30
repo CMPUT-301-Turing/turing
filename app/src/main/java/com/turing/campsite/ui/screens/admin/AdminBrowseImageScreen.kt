@@ -36,12 +36,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.ui.components.FilterChip
-import com.turing.campsite.ui.components.decodeImage
+import com.turing.campsite.ui.components.rememberImage
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -152,6 +154,7 @@ fun AdminBrowseImageScreen(
                 Text(
                     text = "Browse Images",
                     fontSize = 24.sp,
+                    fontFamily = Fraunces,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryColor
                 )
@@ -325,7 +328,7 @@ private fun ImagePreviewCard(
     Column(
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        val bitmap = remember(image.image) { decodeImage(image.image) }
+        val bitmap = rememberImage(image.image)
 
         Box(
             modifier = Modifier
@@ -404,7 +407,9 @@ private fun ImagePreviewCard(
             text = image.uploader,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = PrimaryColor
+            color = PrimaryColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
 
         Text(

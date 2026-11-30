@@ -9,11 +9,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,7 +42,11 @@ import com.turing.campsite.data.model.LotteryEntry
 import com.turing.campsite.data.model.EntryResult
 import com.turing.campsite.ui.components.LotteryResultCard
 import com.turing.campsite.ui.viewmodel.ReservationViewModel
-
+import com.turing.campsite.data.model.Notification
+import com.turing.campsite.data.model.NotificationType
+import com.turing.campsite.ui.viewmodel.NotificationViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.turing.campsite.ui.theme.Fraunces
 private val PageBackground = Color(0xFFF6F4ED)
 private val DropdownBackground = Color(0xFFE8EFE3)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -52,27 +59,33 @@ private enum class CampsiteListSection(val label: String) {
     LOTTERY_RESULTS("Lottery results")
 }
 
-private val currentLotteryEntries = listOf(
-    LotteryEntry(id = "Pinewood Retreat", result = EntryResult.PENDING)
-)
 
-private val lotteryWaitlistEntries = listOf(
-    LotteryEntry(id = "Oakridge Farm", result = EntryResult.PENDING)
-)
+// DELETED HARD CODED DATA
 
-private val lotteryResults = listOf(
-    LotteryEntry(id = "Willowbank Meadow", result = EntryResult.WON),
-    LotteryEntry(id = "Pinewood Retreat", result = EntryResult.PENDING),
-    LotteryEntry(id = "Fellside Farm", result = EntryResult.LOST)
-)
+private val currentLotteryEntries = emptyList<LotteryEntry>()
+
+private val lotteryWaitlistEntries = emptyList<LotteryEntry>()
+
+private val lotteryResults = emptyList<LotteryEntry>()
+
+
+
 
 @Composable
 fun EntrantCampsiteListScreen(
     reservationViewModel: ReservationViewModel,
     onMessageClick: (Reservation) -> Unit = {}
 ) {
+    val context = LocalContext.current
+
+    val notificationViewModel: NotificationViewModel = viewModel()
+
     val currentUserId = LocalCurrentUid.current
     val allReservations = reservationViewModel.reservations
+
+    var reservationToCancel by remember {
+        mutableStateOf<Reservation?>(null)
+    }
 
     LaunchedEffect(currentUserId) {
         if (currentUserId.isNotEmpty()) {
@@ -109,6 +122,7 @@ fun EntrantCampsiteListScreen(
         Text(
             text = "Campsite lists",
             fontSize = 24.sp,
+            fontFamily = Fraunces,
             fontWeight = FontWeight.Bold,
             color = PrimaryColor
         )
@@ -186,10 +200,72 @@ fun EntrantCampsiteListScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         when (selectedSection) {
-            CampsiteListSection.ACTIVE_RESERVATIONS -> ReservationListContent(activeReservations, onMessageClick)
-            CampsiteListSection.INACTIVE_RESERVATIONS -> ReservationListContent(inactiveReservations)
+            CampsiteListSection.ACTIVE_RESERVATIONS -> ReservationListContent(
+                activeReservations,
+                onMessageClick,
+                onCancelClick = { reservationToCancel = it },
+                onDownloadClick = { exportReservationToCsv(context, it) }
+            )
+            CampsiteListSection.INACTIVE_RESERVATIONS -> ReservationListContent(
+                inactiveReservations,
+                onDownloadClick = { exportReservationToCsv(context, it) }
+            )
             CampsiteListSection.WAITLISTS_AND_LOTTERIES -> WaitlistsAndLotteriesContent()
             CampsiteListSection.LOTTERY_RESULTS -> LotteryResultsContent()
+        }
+
+
+
+
+        reservationToCancel?.let { reservation ->
+
+            AlertDialog(
+                onDismissRequest = { reservationToCancel = null },
+
+
+                title = {
+
+                    Text("Cancel This Reservation?")
+                },
+
+
+                text = {
+
+                    Text("This can't be undone! Are you sure that you want to cancel?")
+                },
+
+
+
+                confirmButton = {TextButton(onClick =
+                    {
+                        reservationViewModel.cancel(reservation.id)
+
+                        exportReservationToCsv(context,reservation.copy(status = ReservationStatus.CANCELLED))
+
+                        notificationViewModel.send(
+                            Notification(
+                                toUserId = currentUserId,
+                                fromUserId = "",
+                                type = NotificationType.RESERVATION_CANCELLED,
+                                title = "Reservation cancelled",
+                                body = "Your campsite reservation has been cancelled."
+                            )
+                        )
+
+                        reservationToCancel = null
+                    })
+                {
+                    Text("Yes. Cancel.")
+                }
+
+                } ,
+
+                dismissButton = { TextButton(onClick = { reservationToCancel = null })
+                {
+                    Text("Never mind")
+                }
+                }
+            )
         }
     }
 }
@@ -197,7 +273,9 @@ fun EntrantCampsiteListScreen(
 @Composable
 private fun ReservationListContent(
     reservations: List<Reservation>,
-    onMessageClick: ((Reservation) -> Unit)? = null
+    onMessageClick: ((Reservation) -> Unit)? = null,
+    onCancelClick: ((Reservation) -> Unit)? = null,
+    onDownloadClick: ((Reservation) -> Unit)? = null
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -210,7 +288,9 @@ private fun ReservationListContent(
         ) { reservation ->
             ReservationCard(
                 reservation = reservation,
-                onMessageClick = onMessageClick?.let { { it(reservation) } }
+                onMessageClick = onMessageClick?.let { { it(reservation) } },
+                onCancelClick = onCancelClick?.let { { it(reservation) } },
+                onDownloadClick = onDownloadClick?.let { { it(reservation) } }
             )
         }
     }

@@ -25,6 +25,7 @@ import com.turing.campsite.data.auth.LocalCurrentUid
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.ui.components.NotificationCard
 import com.turing.campsite.ui.viewmodel.NotificationViewModel
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val SecondaryText = Color(0xFF7A8079)
@@ -57,6 +58,7 @@ fun EntrantNotificationScreen(
                 Text(
                     text = "Notifications",
                     fontSize = 24.sp,
+                    fontFamily = Fraunces,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryColor
                 )

@@ -46,6 +46,7 @@ import com.turing.campsite.ui.components.CampsiteCard
 import com.turing.campsite.data.model.Campsite // real model
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import kotlinx.serialization.descriptors.PrimitiveKind
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -66,7 +67,7 @@ fun OwnerHomeScreen(
     onProfileClick: () -> Unit,
     onRegisterCampsiteClick: (String?) -> Unit,
     onCreateLotteryClick: () -> Unit,
-    //onActiveLotteryClick: () -> Unit,
+    onActiveLotteryClick: () -> Unit,
     //onOpenLotteryClick: () -> Unit,
     campsiteViewModel: CampsiteViewModel,
     onCampsiteClick: (String) -> Unit
@@ -80,7 +81,7 @@ fun OwnerHomeScreen(
         onProfileClick = onProfileClick,
         onRegisterCampsiteClick = { onRegisterCampsiteClick(currentOwnerId) },
         onCreateLotteryClick = onCreateLotteryClick,
-        //onActiveLotteryClick = onActiveLotteryClick,
+        onActiveLotteryClick = onActiveLotteryClick,
         //onOpenLotteryClick = onOpenLotteryClick,
         onCampsiteClick = onCampsiteClick
     )
@@ -100,7 +101,7 @@ fun OwnerHomeScreen(
     onProfileClick: () -> Unit,
     onRegisterCampsiteClick: () -> Unit,
     onCreateLotteryClick: () -> Unit,
-    //onActiveLotteryClick: () -> Unit,
+    onActiveLotteryClick: () -> Unit,
     //onOpenLotteryClick: () -> Unit,
     onCampsiteClick: (String) -> Unit
 ) {
@@ -119,6 +120,7 @@ fun OwnerHomeScreen(
                 text = "Campsite Owner Home",
                 modifier = Modifier.weight(1f),
                 fontSize = 20.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -232,7 +234,7 @@ fun OwnerHomeScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-/**
+
         // Existing lotteries
         Surface(
             onClick = onActiveLotteryClick,
@@ -291,7 +293,7 @@ fun OwnerHomeScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-
+/**
         // MultiOwner lotteries
         Surface(
             onClick = onOpenLotteryClick,

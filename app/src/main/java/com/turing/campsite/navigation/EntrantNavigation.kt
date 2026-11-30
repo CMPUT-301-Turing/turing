@@ -1,4 +1,5 @@
-/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
+/*
+ * AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
  * Scope: Role-aware view switching using the signed-in profile and shared navigation guards.
  */
 package com.turing.campsite.navigation
@@ -28,14 +29,18 @@ import com.turing.campsite.ui.screens.entrant.EntrantCampsiteDetailsScreen
 fun NavGraphBuilder.entrantGraph(
     navController: NavHostController
 ) {
-    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = Routes.ENTRANT_HOME) {
+    roleComposable(
+        requiredRole = UserRole.ENTRANT,
+        navController = navController,
+        route = Routes.ENTRANT_HOME
+    ) {
         val campsiteViewModel: CampsiteViewModel = viewModel()
         val lotteryViewModel: LotteryViewModel = viewModel()
         ErrorToast(campsiteViewModel)
 
         EntrantHomeScreen(
             campsiteViewModel = campsiteViewModel,
-            lotteryViewModel =  lotteryViewModel,
+            lotteryViewModel = lotteryViewModel,
         ) { campsiteId ->
             navController.navigate(
                 "${Routes.ENTRANT_CAMPSITE_DETAILS}/${Uri.encode(campsiteId)}"
@@ -43,8 +48,9 @@ fun NavGraphBuilder.entrantGraph(
         }
     }
 
-    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route =
-        "${Routes.ENTRANT_CAMPSITE_DETAILS}/{campsiteId}"
+    roleComposable(
+        requiredRole = UserRole.ENTRANT, navController = navController, route =
+            "${Routes.ENTRANT_CAMPSITE_DETAILS}/{campsiteId}"
     ) { backStackEntry ->
 
         val campsiteId =
@@ -60,29 +66,24 @@ fun NavGraphBuilder.entrantGraph(
             onBackClick = {
                 navController.popBackStack()
             },
-            onEnterLotteryClick = {
-            }
-        )
-    }
+            onEnterLotteryClick = { lotteryId ->navController.navigate("${Routes.ENTRANT_ACCEPT_RESERVATION}/$campsiteId/${Uri.encode(lotteryId)}")})}
 
-    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = Routes.ENTRANT_CAMPSITE_LIST) {
+    roleComposable(
+        requiredRole = UserRole.ENTRANT,
+        navController = navController,
+        route = Routes.ENTRANT_CAMPSITE_LIST
+    ) {
         val reservationViewModel: ReservationViewModel = viewModel()
         EntrantCampsiteListScreen(
-            reservationViewModel = reservationViewModel,
-            onMessageClick = { reservation ->
-                navController.navigate("${Routes.ENTRANT_MESSAGE}/${Uri.encode(reservation.id)}")
-            }
+            reservationViewModel = reservationViewModel
         )
     }
 
-    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = "${Routes.ENTRANT_MESSAGE}/{reservationId}") { backStackEntry ->
-        ReservationChat(
-            reservationId = backStackEntry.arguments?.getString("reservationId").orEmpty(),
-            onBackClick = { navController.popBackStack() }
-        )
-    }
-
-    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = Routes.ENTRANT_SELECT_CAMPSITE) {
+    roleComposable(
+        requiredRole = UserRole.ENTRANT,
+        navController = navController,
+        route = Routes.ENTRANT_SELECT_CAMPSITE
+    ) {
         EntrantSelectCampsiteScreen(navController)
     }
 
@@ -105,14 +106,29 @@ fun NavGraphBuilder.entrantGraph(
         )
     }
 
-    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = Routes.ENTRANT_NOTIFICATION) {
+    roleComposable(
+        requiredRole = UserRole.ENTRANT,
+        navController = navController,
+        route = Routes.ENTRANT_NOTIFICATION
+    ) {
         val notificationViewModel: NotificationViewModel = viewModel()
         EntrantNotificationScreen(
             notificationViewModel = notificationViewModel
         )
     }
 
-    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = Routes.ENTRANT_ACCEPT_RESERVATION) {
-        EntrantAcceptReservationScreen(navController)
+    roleComposable(
+        requiredRole = UserRole.ENTRANT,
+        navController = navController,
+        route = "${Routes.ENTRANT_ACCEPT_RESERVATION}/{campsiteId}/{lotteryId}"
+    ) { backStackEntry ->
+        val campsiteId = backStackEntry.arguments?.getString("campsiteId").orEmpty()
+        val lotteryId = backStackEntry.arguments?.getString("lotteryId").orEmpty()
+
+        EntrantAcceptReservationScreen(
+            navController = navController,
+            campsiteId = campsiteId,
+            lotteryId = lotteryId
+        )
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.data.model.Review
 import com.turing.campsite.data.repository.CampsiteRepository
+import com.turing.campsite.data.repository.ImageStorage
 import com.turing.campsite.data.service.ReviewDeletionService
 import com.turing.campsite.data.service.CampsiteDeletionResult
 import com.turing.campsite.data.service.CampsiteDeletionService
@@ -133,7 +134,9 @@ class CampsiteViewModel(
      */
     fun update(campsite: Campsite, onSuccess: () -> Unit = {}) {
         launchCall {
+            val oldImage = loadedImage(campsite.id)
             repository.update(campsite)
+            if (oldImage != campsite.imageUrl) ImageStorage.delete(oldImage)
             campsites = campsites.map { if (it.id == campsite.id) campsite else it }
             ownerCampsites = ownerCampsites.map { if (it.id == campsite.id) campsite else it }
             if (selectedCampsite?.id == campsite.id) selectedCampsite = campsite
@@ -150,7 +153,9 @@ class CampsiteViewModel(
      */
     fun setImage(campsiteId: String, image: String) {
         launchCall {
+            val oldImage = loadedImage(campsiteId)
             repository.setImage(campsiteId, image)
+            if (oldImage != image) ImageStorage.delete(oldImage)
             campsites = campsites.map { if (it.id == campsiteId) it.copy(imageUrl = image) else it }
             ownerCampsites = ownerCampsites.map { if (it.id == campsiteId) it.copy(imageUrl = image) else it }
             if (selectedCampsite?.id == campsiteId) {
@@ -158,6 +163,11 @@ class CampsiteViewModel(
             }
         }
     }
+
+    /** The photo of a loaded campsite, so a replaced photo can be deleted from Storage. */
+    private fun loadedImage(campsiteId: String): String =
+        (listOfNotNull(selectedCampsite) + campsites + ownerCampsites)
+            .firstOrNull { it.id == campsiteId }?.imageUrl.orEmpty()
 
     /**
      * Requests campsite deletion through the deletion service.
@@ -209,6 +219,15 @@ class CampsiteViewModel(
             repository.addReview(campsiteId, review)
             selectedCampsite = repository.get(campsiteId)
             reviews = repository.listReviews(campsiteId)
+        }
+    }
+
+    fun loadByIds(campsiteIds: List<String>){
+        launchCall {
+            campsites = campsiteIds.distinct()
+                .mapNotNull { id ->
+                    repository.get(id)
+                }
         }
     }
 }

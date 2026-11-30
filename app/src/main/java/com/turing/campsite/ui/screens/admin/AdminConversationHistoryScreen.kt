@@ -36,10 +36,11 @@ import com.turing.campsite.PrimaryColor
 import com.turing.campsite.ui.components.ConversationMessageBubble
 
 import com.turing.campsite.data.model.Message
+import com.turing.campsite.ui.viewmodel.MessageLog
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -47,43 +48,34 @@ private val CardBorder = Color(0xFFDFE2D8)
 private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
 
-private val sampleMessages = listOf(
-    Message(
-        id = "message-1",
-        body = "Hi Jane, just confirming your check-in time for tomorrow. When will you arrive?",
-        fromUserId = "owner-id",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 1200000))
-    ),
-    Message(
-        id = "message-2",
-        body = "Hi John! We plan to arrive at 3 PM. Is parking close to the pitch?",
-        fromUserId = "entrant-id",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 1000000))
-    ),
-    Message(
-        id = "message-3",
-        body = "Yes, parking is right beside pitch 12. I'll meet you at the gate at 3 PM.",
-        fromUserId = "owner-id",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 800000))
-    ),
-    Message(
-        id = "message-4",
-        body = "Perfect, see you at 3 PM tomorrow! Thanks for your help.",
-        fromUserId = "entrant-id",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 600000))
-    )
-)
+private fun formatDay(timestamp: Timestamp?): String {
+    if (timestamp == null) return ""
+    return SimpleDateFormat("MMMM d, yyyy", Locale.getDefault()).format(timestamp.toDate())
+}
 
 private fun formatTime(timestamp: Timestamp?): String {
     if (timestamp == null) return ""
     return SimpleDateFormat("HH:mm", Locale.getDefault()).format(timestamp.toDate())
 }
 
+/**
+ * Read-only view of one reservation chat for the admin (US 03.12.01).
+ *
+ * @param messages the chat, oldest first
+ * @param log the reservation and names for this chat, or null while loading
+ */
 @Composable
 fun AdminConversationHistoryScreen(
-    messages: List<Message> = sampleMessages,
-    onBackClick: () -> Unit
+    messages: List<Message> = emptyList(),
+    onBackClick: () -> Unit,
+    log: MessageLog? = null,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: (() -> Unit)? = null
 ) {
+    val ownerName = log?.ownerName?.ifBlank { null } ?: "Unknown"
+    val entrantName = log?.entrantName?.ifBlank { null } ?: "Unknown"
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -112,6 +104,7 @@ fun AdminConversationHistoryScreen(
             Text(
                 text = "Conversation",
                 fontSize = 24.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -119,13 +112,24 @@ fun AdminConversationHistoryScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        if (messages.isEmpty()) {
+        if (errorMessage != null) {
+            Text(errorMessage, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+            if (onRetry != null) {
+                androidx.compose.material3.TextButton(onClick = onRetry, enabled = !isLoading) {
+                    Text("Retry")
+                }
+            }
+        }
+        if (isLoading) {
+            androidx.compose.material3.CircularProgressIndicator(color = PrimaryColor)
+            Text("Loading conversation…", color = SecondaryText)
+        } else if (messages.isEmpty() && errorMessage == null) {
             Text(
                 text = "Conversation not found.",
                 fontSize = 14.sp,
                 color = SecondaryText
             )
-        } else {
+        } else if (messages.isNotEmpty()) {
             // Conversation summary
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -149,14 +153,14 @@ fun AdminConversationHistoryScreen(
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
-                            text = "Owner: John Smith →",
+                            text = "Owner: $ownerName →",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = PrimaryColor
                         )
 
                         Text(
-                            text = "Entrant: Jane Doe",
+                            text = "Entrant: $entrantName",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = PrimaryColor
@@ -169,7 +173,8 @@ fun AdminConversationHistoryScreen(
                             color = ChipBackground
                         ) {
                             Text(
-                                text = "Banff Campsite · Oct 25–27",
+                                text = log?.let { reservationLabel(it.campsiteName, it.reservation) }
+                                    ?: "Unknown campsite",
                                 modifier = Modifier.padding(
                                     horizontal = 7.dp,
                                     vertical = 4.dp
@@ -191,7 +196,7 @@ fun AdminConversationHistoryScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "October 24, 2026",
+                    text = formatDay(messages.first().createdAt),
                     fontSize = 13.sp,
                     color = PrimaryColor
                 )
@@ -211,17 +216,20 @@ fun AdminConversationHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 items(messages, key = { it.id }) { message ->
-                    val isEntrant = message.fromUserId != "owner-id"
+                    val senderId = message.fromUserId
+                    val isOwner = senderId.isNotBlank() && senderId == log?.reservation?.ownerId
+                    val isEntrant = senderId.isNotBlank() && senderId == log?.reservation?.entrantId
+                    val senderLabel = when {
+                        isOwner && !isEntrant -> "Owner · $ownerName"
+                        isEntrant && !isOwner -> "Entrant · $entrantName"
+                        else -> "Unknown sender"
+                    }
 
                     ConversationMessageBubble(
                         message = message.body,
                         timestamp = formatTime(message.createdAt),
-                        senderLabel = if (isEntrant) {
-                            "Entrant · Jane Doe"
-                        } else {
-                            "Owner · John Smith"
-                        },
-                        alignRight = isEntrant
+                        senderLabel = senderLabel,
+                        alignRight = isEntrant && !isOwner
                     )
                 }
 

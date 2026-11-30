@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.ui.components.CampsiteCard
 import com.turing.campsite.data.model.Campsite
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -127,6 +128,7 @@ fun AdminBrowseCampsiteScreen(
             Text(
                 text = "Browse Campsites",
                 fontSize = 24.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )

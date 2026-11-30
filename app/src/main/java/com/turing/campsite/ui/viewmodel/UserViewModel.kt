@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.turing.campsite.data.model.User
+import com.turing.campsite.data.repository.ImageStorage
 import com.turing.campsite.data.repository.UserRepository
 import com.turing.campsite.data.service.UserDeletionService
 
@@ -100,7 +101,10 @@ class UserViewModel(
      */
     fun setProfileImage(uid: String, image: String) {
         launchCall {
+            // The old photo is deleted from Storage once nothing points to it
+            val oldImage = (listOfNotNull(user) + users).firstOrNull { it.id == uid }?.profileImage.orEmpty()
             repository.setProfileImage(uid, image)
+            if (oldImage != image) ImageStorage.delete(oldImage)
             if (user?.id == uid) user = user?.copy(profileImage = image)
             users = users.map { if (it.id == uid) it.copy(profileImage = image) else it }
         }

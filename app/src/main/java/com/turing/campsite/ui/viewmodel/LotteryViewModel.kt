@@ -94,7 +94,6 @@ class LotteryViewModel(
         }
     }
 
-
     /**
      * Loads one lottery and its waitlist for a details screen.
      *
@@ -104,21 +103,29 @@ class LotteryViewModel(
      * @param lotteryId the Firestore document id of the lottery
      * @param entrantId the uid of the user looking at the lottery
      */
-    fun select(lotteryId: String, entrantId: String) {
+    fun select(lotteryId: String, entrantId: String, onDone: () -> Unit = {}) {
+        selectedLottery = null
+        entries = emptyList()
+        hasJoined = false
+
         launchCall {
-            val lottery = repository.getLottery(lotteryId)
-            selectedLottery = lottery
-            if (lottery == null) {
-                entries = emptyList()
-                hasJoined = false
-                errorMessage = "Lottery not found"
-            } else {
-                entries = repository.listEntries(lotteryId)
-                hasJoined = entries.any { it.entrantId == entrantId }
+            try {
+                val lottery = repository.getLottery(lotteryId)
+                selectedLottery = lottery
+
+                if (lottery == null) {
+                    entries = emptyList()
+                    hasJoined = false
+                    errorMessage = "Lottery not found"
+                } else {
+                    entries = repository.listEntries(lotteryId)
+                    hasJoined = entries.any { it.entrantId == entrantId }
+                }
+            } finally {
+                onDone()
             }
         }
     }
-
     /**
      * Saves a new lottery and adds it to lotteries.
      *
@@ -181,11 +188,14 @@ class LotteryViewModel(
      *
      * @param lottery the edited lottery; its id must already be set
      */
-    fun update(lottery: Lottery) {
+    fun update(lottery: Lottery, onDone: () -> Unit = {}){
         launchCall {
             repository.update(lottery)
             lotteries = lotteries.map { if (it.id == lottery.id) lottery else it }
             if (selectedLottery?.id == lottery.id) selectedLottery = lottery
+
+
+            onDone()
         }
     }
 

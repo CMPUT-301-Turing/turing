@@ -1,6 +1,19 @@
 /* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
  * Scope: Shared entrant/owner/admin presentation, preserving existing layouts and controls.
  */
+/*
+* AI Assistance Disclosure
+*
+* Company: DeepSeek
+* Tool: Deepseek
+* Date: 2026-11-28
+* Subject: implementing Google Map.
+*
+* Scope: AI assist in implementing Google Map in app,
+*        prompt: "what library/dependency do i need to implement Google Map in android studio,
+*                   what functions can i use"
+*
+*/
 package com.turing.campsite.ui.components
 
 import androidx.compose.foundation.BorderStroke
@@ -33,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
@@ -63,6 +77,7 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -97,6 +112,7 @@ fun ColumnScope.CampsiteDetailsContent(
         Text(
             text = campsite.name,
             fontSize = 25.sp,
+            fontFamily = Fraunces,
             fontWeight = FontWeight.Bold,
             color = PrimaryColor
         )
@@ -242,8 +258,8 @@ private fun CampsitePhotoPlaceholder(
 
 @Composable
 fun CampsiteLocationCard(
-    location: String, // e.g., "Dartmoor, Devon"
-    mapLocation: String // e.g., "51.5074, -0.1278" (Pass this from your Campsite data)
+    location: String,
+    mapLocation: String
 ) {
     var showMapDialog by remember { mutableStateOf(false) }
 
@@ -293,7 +309,6 @@ fun CampsiteLocationCard(
         }
     }
 
-    // 👇 Show the Map Dialog
     if (showMapDialog) {
         InAppMapDialog(
             locationName = location,
@@ -309,18 +324,16 @@ fun InAppMapDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-
-    // Try to parse the "lat, lng" string. Default to London if it's empty or invalid.
     val latLng = remember(coordinateString) {
         try {
             val parts = coordinateString.split(",")
             if (parts.size == 2) {
                 LatLng(parts[0].trim().toDouble(), parts[1].trim().toDouble())
             } else {
-                LatLng(51.5074, -0.1278) // Default fallback
+                LatLng(53.5461, -113.4938)
             }
         } catch (e: Exception) {
-            LatLng(51.5074, -0.1278)
+            LatLng(53.5461, -113.4938)
         }
     }
 
@@ -503,7 +516,7 @@ fun CampsiteCover(
                 )
             )
     ) {
-        val photo = remember(image) { decodeImage(image) }
+        val photo = rememberImage(image)
         if (photo != null) {
             Image(
                 bitmap = photo,
@@ -542,8 +555,11 @@ fun CampsiteCover(
             Text(
                 text = name,
                 fontSize = 25.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
             Row(

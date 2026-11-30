@@ -348,6 +348,11 @@ service cloud.firestore {
         && request.resource.data.lotteryId == resource.data.lotteryId
         && request.resource.data.entrantId == resource.data.entrantId
         && request.resource.data.ownerId == resource.data.ownerId
+        && (resource.data.status == request.resource.data.status
+            || request.resource.data.status != 'REJECTED'
+            || (resource.data.status == 'ACTIVE'
+                && (resource.data.ownerId == request.auth.uid || isAdmin())
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])))
         && available(resource.data.campsiteId) && lotteryAvailable(resource.data.lotteryId);
       allow delete: if cleanupAllowed(resource.data.campsiteId) || userCleanup(resource.data.entrantId) || userCleanup(resource.data.ownerId);
     }
@@ -356,7 +361,10 @@ service cloud.firestore {
         || resource.data.fromUserId == request.auth.uid || isAdmin()
         || userCleanup(resource.data.toUserId) || userCleanup(resource.data.fromUserId));
       allow create: if removalNotificationCreate()
-        || (activeActor() && request.resource.data.fromUserId == request.auth.uid && unblocked(request.resource.data.toUserId)
+        || (activeActor() && unblocked(request.resource.data.toUserId)
+            && (request.resource.data.fromUserId == request.auth.uid
+                || (request.resource.data.fromUserId == '' && request.resource.data.toUserId == request.auth.uid
+                    && request.resource.data.type in ['LOTTERY_WON', 'LOTTERY_LOST', 'RESERVATION_CONFIRMED', 'RESERVATION_CANCELLED']))
             && request.resource.data.get('userDeletionId', '') == '' && request.resource.data.get('campsiteDeletionId', '') == '');
       allow update: if activeActor() && resource.data.toUserId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);

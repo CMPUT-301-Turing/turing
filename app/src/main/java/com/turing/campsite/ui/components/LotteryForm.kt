@@ -41,11 +41,13 @@ import com.google.firebase.Timestamp
 
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.data.model.Campsite
+import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
 import kotlinx.coroutines.launch
 import java.sql.Time
 import java.util.Date
 import kotlin.time.Clock
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -59,6 +61,7 @@ private val SecondaryText = Color(0xFF7A8079)
  * Form data for creating or editing a lottery.
  */
 data class LotteryFormData(
+    val ownerId: String = "",
     val selectedCampsiteIds: Set<String> = emptySet(),
     val registrationStart: Timestamp? = null,
     val registrationEnd: Timestamp? = null,
@@ -68,7 +71,9 @@ data class LotteryFormData(
     val maximumCapacityEnabled: Boolean = false,
     val lotteryCapacity: String = "",
     val ownersList: List<String> = emptyList(),
-    val name: String = ""
+    val name: String = "",
+    val multi: Boolean = false
+
 )
 
 enum class LotteryFormMode {
@@ -88,6 +93,7 @@ enum class LotteryFormMode {
  */
 @Composable
 fun LotteryForm(
+    ownerId: String = "",
     lotteryViewModel: LotteryViewModel,
     mode: LotteryFormMode,
     campsites: List<Campsite> = emptyList(),
@@ -97,9 +103,34 @@ fun LotteryForm(
     onBackClick: () -> Unit,
     onSubmitClick: (LotteryFormData) -> Unit,
     initialData: LotteryFormData = LotteryFormData(),
+    entrantCount: Int = 0,
+    currentOwnerId: String? = null
 ) {
     var formData by remember(initialData) {
         mutableStateOf(initialData)
+    }
+    val availableCampsites = when (mode){
+        LotteryFormMode.CREATE -> campsites
+        LotteryFormMode.EDIT,
+        LotteryFormMode.MULTI -> campsites.filter{ campsite ->
+            campsite.ownerId == currentOwnerId ||
+                    campsite.ownerId in initialData.ownersList
+        }
+    }
+
+    val submit = when (mode){
+        LotteryFormMode.CREATE ->
+            formData.selectedCampsiteIds.isNotEmpty()
+
+        LotteryFormMode.EDIT ->
+            formData.selectedCampsiteIds.isNotEmpty() &&
+                    (formData.numberOfWinners.toIntOrNull()?: 0)> 0 &&
+                    (!formData.maximumCapacityEnabled || (formData.lotteryCapacity.toIntOrNull() ?: 0)>=entrantCount)
+
+        LotteryFormMode.MULTI -> campsites.any {
+            it.ownerId == currentOwnerId &&
+                    it.id in formData.selectedCampsiteIds
+        }
     }
 
     Column(
@@ -135,6 +166,7 @@ fun LotteryForm(
             Text(
                 text = title,
                 fontSize = 22.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -158,86 +190,105 @@ fun LotteryForm(
             )
 
             LotteryCampsiteSection(
-                campsites = campsites,
+                campsites = availableCampsites,
                 selectedIds = formData.selectedCampsiteIds,
                 onCampsiteToggled = { campsiteId ->
-                    val selectedIds = formData.selectedCampsiteIds
-
-                    formData = formData.copy(
-                        selectedCampsiteIds = if (campsiteId in selectedIds) {
-                            selectedIds - campsiteId
-                        } else if (selectedIds.size < LotteryViewModel.MAX_CAMPSITES) {
-                            selectedIds + campsiteId
+                    val updatedSelectedIds =
+                        if (campsiteId in formData.selectedCampsiteIds) {
+                            formData.selectedCampsiteIds - campsiteId
+                        } else if (formData.selectedCampsiteIds.size < LotteryViewModel.MAX_CAMPSITES) {
+                            formData.selectedCampsiteIds + campsiteId
                         } else {
-                            selectedIds
+                            formData.selectedCampsiteIds
                         }
+                    val updatedOwnerList = (
+                            campsites
+                                .filter { it.id in updatedSelectedIds }
+                                .map { it.ownerId }
+                                .filter { it != ownerId }
+                            ).distinct()
+                    formData = formData.copy(
+                        selectedCampsiteIds = updatedSelectedIds,
+                        ownersList = updatedOwnerList
                     )
                 }
             )
 
-            LotteryDatePeriodSection(
-                title = "Registration Period",
-                description = "When entrants can join the waitlist.",
-                startDate = formData.registrationStart,
-                endDate = formData.registrationEnd,
-                onStartDateChange = {
-                    formData = formData.copy(
-                        registrationStart = it
-                    )
-                },
-                onEndDateChange = {
-                    formData = formData.copy(
-                        registrationEnd = it
-                    )
-                }
-            )
+            if (mode == LotteryFormMode.CREATE) {
+                LotteryDatePeriodSection(
+                    title = "Registration Period",
+                    description = "When entrants can join the waitlist.",
+                    startDate = formData.registrationStart,
+                    endDate = formData.registrationEnd,
+                    onStartDateChange = {
+                        formData = formData.copy(
+                            registrationStart = it
+                        )
+                    },
+                    onEndDateChange = {
+                        formData = formData.copy(
+                            registrationEnd = it
+                        )
+                    }
+                )
 
-            LotteryDatePeriodSection(
-                title = "Booking Period",
-                description = "When winners can book their stay.",
-                startDate = formData.bookingStart,
-                endDate = formData.bookingEnd,
-                onStartDateChange= {
-                    formData = formData.copy(
-                        bookingStart = it
-                    )
-                },
-                onEndDateChange = {
-                    formData = formData.copy(
-                        bookingEnd = it
-                    )
-                }
-            )
+                LotteryDatePeriodSection(
+                    title = "Booking Period",
+                    description = "When winners can book their stay.",
+                    startDate = formData.bookingStart,
+                    endDate = formData.bookingEnd,
+                    onStartDateChange = {
+                        formData = formData.copy(
+                            bookingStart = it
+                        )
+                    },
+                    onEndDateChange = {
+                        formData = formData.copy(
+                            bookingEnd = it
+                        )
+                    }
+                )
+            }
 
 
 
 
-            LotterySettingsSection(
-                numberOfWinners = formData.numberOfWinners,
-                maximumCapacityEnabled = formData.maximumCapacityEnabled,
-                lotteryCapacity = formData.lotteryCapacity,
-                name = formData.name,
-                onNumberOfWinnersChange = {
-                    formData = formData.copy(
-                        numberOfWinners = it
-                    )
-                },
-                onMaximumCapacityChange = {
-                    formData = formData.copy(
-                        maximumCapacityEnabled = it
-                    )
-                },
-                onLotteryCapacityChange = {
-                    formData = formData.copy(
-                        lotteryCapacity = it
-                    )
-                },
-                onNameChange = {
-                    formData = formData.copy(
-                        name = it
-                    )
-                }
-            )
+            if (mode == LotteryFormMode.CREATE || mode == LotteryFormMode.EDIT) {
+                LotterySettingsSection(
+                    numberOfWinners = formData.numberOfWinners,
+                    maximumCapacityEnabled = formData.maximumCapacityEnabled,
+                    lotteryCapacity = formData.lotteryCapacity,
+                    multi = formData.multi,
+                    name = formData.name,
+                    onNumberOfWinnersChange = {
+                        formData = formData.copy(
+                            numberOfWinners = it
+                        )
+                    },
+                    onMaximumCapacityChange = {
+                        formData = formData.copy(
+                            maximumCapacityEnabled = it
+                        )
+                    },
+                    onLotteryCapacityChange = {
+                        formData = formData.copy(
+                            lotteryCapacity = it
+                        )
+                    },
+                    onNameChange = {
+                        formData = formData.copy(
+                            name = it
+                        )
+                    },
+                    onMultiChange = {
+                        formData = formData.copy(
+                            multi = it
+                        )
+                    },
+                    mode = mode,
+                    entrantCount = entrantCount
+                )
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -247,7 +298,9 @@ fun LotteryForm(
 
         Button(
             onClick = {
-                onSubmitClick(formData)
+                if (submit) {
+                    onSubmitClick(formData)
+                }
             },
             enabled = formData.selectedCampsiteIds.size <= LotteryViewModel.MAX_CAMPSITES,
             modifier = Modifier
@@ -447,21 +500,27 @@ private fun LotterySettingsSection(
     maximumCapacityEnabled: Boolean,
     lotteryCapacity: String,
     name: String,
+    multi: Boolean,
     onNumberOfWinnersChange: (String) -> Unit,
     onMaximumCapacityChange: (Boolean) -> Unit,
     onLotteryCapacityChange: (String) -> Unit,
-    onNameChange: (String) -> Unit
+    onNameChange: (String) -> Unit,
+    onMultiChange: (Boolean) -> Unit,
+    mode: LotteryFormMode,
+    entrantCount: Int
 ) {
     LotterySectionCard(
         title = "Lottery Settings",
         description = ""
     ) {
-        LotteryNumberInput(
-            label = "Number of Winners",
-            value = numberOfWinners,
-            suffix = "winners",
-            onValueChange = onNumberOfWinnersChange
-        )
+        if (mode == LotteryFormMode.CREATE || mode == LotteryFormMode.EDIT) {
+            LotteryNumberInput(
+                label = "Number of Winners",
+                value = numberOfWinners,
+                suffix = "winners",
+                onValueChange = onNumberOfWinnersChange
+            )
+        }
 
         Text(
             text = "Total winners across the selected campsites.",
@@ -495,12 +554,44 @@ private fun LotterySettingsSection(
             )
         }
 
+        if (mode == LotteryFormMode.CREATE) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Multi-Owner lottery?",
+                    fontSize = 12.sp,
+                    color = PrimaryColor
+                )
+                Switch(
+                    checked = multi,
+                    onCheckedChange = onMultiChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = PrimaryColor
+                    )
+                )
+            }
+        }
+
         if (maximumCapacityEnabled) {
             LotteryNumberInput(
                 label = "Lottery Capacity",
                 value = lotteryCapacity,
                 suffix = "entrants",
-                onValueChange = onLotteryCapacityChange
+                onValueChange = { newValue ->
+                    val capacity = newValue.toIntOrNull()
+                    if (newValue.isEmpty() || (capacity != null && capacity >= entrantCount)){
+                        onLotteryCapacityChange(newValue)
+                    }
+                }
+            )
+            Text(
+                text = "Capacity cannot be less than entrant count",
+                fontSize = 10.sp,
+                color = SecondaryText
             )
         }
 
@@ -510,6 +601,8 @@ private fun LotterySettingsSection(
             lineHeight = 14.sp,
             color = SecondaryText
         )
+
+
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {

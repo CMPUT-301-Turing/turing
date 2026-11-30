@@ -5,6 +5,9 @@ package com.turing.campsite.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.turing.campsite.data.model.Message
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -55,38 +58,44 @@ class MessageRepository {
     }
 
     /**
-     * Loads the messages one user sent about a reservation.
+     * Watches the messages one user sent about a reservation.
      *
      * Firestore only lets a user read messages they sent or received, so a
-     * chat is loaded as two queries, this one and listReceived.
+     * chat is watched as two queries, this one and observeReceived.
      *
      * @param reservationId the Firestore document id of the reservation
      * @param uid the uid of the sender
-     * @return the messages sent by uid about that reservation
+     * @return the messages sent by uid, sent again every time they change
      */
-    suspend fun listSent(reservationId: String, uid: String): List<Message> {
-        return listWhere(reservationId, "fromUserId", uid)
+    fun observeSent(reservationId: String, uid: String): Flow<List<Message>> {
+        return observeWhere(reservationId, "fromUserId", uid)
     }
 
     /**
-     * Loads the messages one user received about a reservation.
+     * Watches the messages one user received about a reservation.
      *
      * @param reservationId the Firestore document id of the reservation
      * @param uid the uid of the receiver
-     * @return the messages sent to uid about that reservation
+     * @return the messages sent to uid, sent again every time they change
      */
-    suspend fun listReceived(reservationId: String, uid: String): List<Message> {
-        return listWhere(reservationId, "toUserId", uid)
+    fun observeReceived(reservationId: String, uid: String): Flow<List<Message>> {
+        return observeWhere(reservationId, "toUserId", uid)
     }
 
-    private suspend fun listWhere(reservationId: String, field: String, uid: String): List<Message> {
-        val snapshot = messages
+    private fun observeWhere(reservationId: String, field: String, uid: String) = callbackFlow {
+        val listener = messages
             .whereEqualTo("reservationId", reservationId)
             .whereEqualTo(field, uid)
-            .get().await()
-        return snapshot.documents.mapNotNull { doc ->
-            doc.toObject(Message::class.java)?.also { it.id = doc.id }
-        }
+            .addSnapshotListener { snapshot, failure ->
+                if (failure != null) {
+                    close(failure)
+                } else if (snapshot != null) {
+                    trySend(snapshot.documents.mapNotNull { doc ->
+                        doc.toObject(Message::class.java)?.also { it.id = doc.id }
+                    })
+                }
+            }
+        awaitClose { listener.remove() }
     }
 
     /**
