@@ -5,6 +5,11 @@
  */
 package com.turing.campsite.ui.viewmodel
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -72,6 +77,14 @@ class MessageViewModel(
     var logs by mutableStateOf<List<MessageLog>>(emptyList())
         private set
 
+    var conversationLog by mutableStateOf<MessageLog?>(null)
+        private set
+    var isConversationLoading by mutableStateOf(true)
+        private set
+    var conversationError by mutableStateOf<String?>(null)
+        private set
+    private var conversationJob: Job? = null
+
     /**
      * Loads the chat for one reservation, oldest first.
      *
@@ -136,29 +149,83 @@ class MessageViewModel(
      */
     fun loadLogs() {
         launchCall {
-            // Each person and campsite is only read once
             val userNames = mutableMapOf<String, String>()
             val campsiteNames = mutableMapOf<String, String>()
-            suspend fun nameOfUser(uid: String) =
-                userNames.getOrPut(uid) { if (uid.isBlank()) "" else userRepository.get(uid)?.name.orEmpty() }
-            suspend fun nameOfCampsite(id: String) =
-                campsiteNames.getOrPut(id) { if (id.isBlank()) "" else campsiteRepository.get(id)?.name.orEmpty() }
+            var incomplete = false
+            logs = repository.listAll().groupBy { it.reservationId }.mapNotNull { (id, chat) ->
+                if (!validDocumentId(id)) {
+                    incomplete = true
+                    null
+                } else {
+                    buildLog(id, chat, userNames, campsiteNames) { incomplete = true }
+                }
+            }
+            if (incomplete) errorMessage = "Some conversations or their details could not be loaded."
+        }
+    }
 
-            // listAll is newest first, so the first message of each group is the newest
-            logs = repository.listAll().groupBy { it.reservationId }.map { (reservationId, chat) ->
-                // A deleted reservation still shows its messages, as an inactive chat
-                val found = reservationRepository.get(reservationId)
-                    ?: Reservation(id = reservationId, status = ReservationStatus.CANCELLED)
-                MessageLog(
-                    reservation = found,
-                    ownerName = nameOfUser(found.ownerId),
-                    entrantName = nameOfUser(found.entrantId),
-                    campsiteName = nameOfCampsite(found.campsiteId),
-                    lastMessage = chat.first(),
-                    messageCount = chat.size
-                )
+    /** Load messages and metadata together, including after navigation is restored. */
+    fun loadConversation(reservationId: String) {
+        conversationJob?.cancel()
+        messages = emptyList()
+        conversationLog = null
+        conversationError = null
+        isConversationLoading = true
+        conversationJob = viewModelScope.launch {
+            try {
+                require(validDocumentId(reservationId)) { "Invalid conversation ID" }
+                val chat = repository.listForReservation(reservationId).sortedBy { it.createdAt }
+                val metadata = if (chat.isEmpty()) null else buildLog(
+                    reservationId, chat.sortedByDescending { it.createdAt }, mutableMapOf(), mutableMapOf()
+                ) { conversationError = "Some conversation details could not be loaded." }
+                conversationLog = metadata
+                messages = chat
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                conversationError = failure.message ?: "Conversation could not be loaded"
+            } finally {
+                if (isActive) isConversationLoading = false
             }
         }
+    }
+
+    private fun validDocumentId(id: String) = id.isNotBlank() && '/' !in id
+
+    /** Missing records are expected; failed lookups are reported without hiding other chats. */
+    private suspend fun <T> lookup(id: String, onFailure: () -> Unit, read: suspend () -> T?): T? {
+        if (id.isBlank()) return null
+        if (!validDocumentId(id)) {
+            onFailure()
+            return null
+        }
+        return try {
+            read()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            onFailure()
+            null
+        }
+    }
+
+    private suspend fun buildLog(
+        id: String,
+        chat: List<Message>,
+        userNames: MutableMap<String, String>,
+        campsiteNames: MutableMap<String, String>,
+        onFailure: () -> Unit
+    ): MessageLog {
+        val found = lookup(id, onFailure) { reservationRepository.get(id) }
+            ?: Reservation(id = id, status = ReservationStatus.CANCELLED)
+        suspend fun userName(uid: String) = userNames.getOrPut(uid) {
+            lookup(uid, onFailure) { userRepository.get(uid) }?.name.orEmpty()
+        }
+        val campsiteName = campsiteNames.getOrPut(found.campsiteId) {
+            lookup(found.campsiteId, onFailure) { campsiteRepository.get(found.campsiteId) }?.name.orEmpty()
+        }
+        return MessageLog(found, userName(found.ownerId), userName(found.entrantId),
+            campsiteName, chat.first(), chat.size)
     }
 
     /**

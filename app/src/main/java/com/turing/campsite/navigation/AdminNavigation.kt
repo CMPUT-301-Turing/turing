@@ -236,16 +236,18 @@ fun NavGraphBuilder.adminGraph(
             val messageViewModel: MessageViewModel = viewModel(parent)
 
             LaunchedEffect(reservationId) {
-                messageViewModel.loadForReservation(reservationId)
+                messageViewModel.loadConversation(reservationId)
             }
-            ErrorToast(messageViewModel)
 
             AdminConversationHistoryScreen(
                 messages = messageViewModel.messages.filter { it.reservationId == reservationId },
                 onBackClick = {
                     navController.popBackStack()
                 },
-                log = messageViewModel.logs.find { it.reservation.id == reservationId }
+                log = messageViewModel.conversationLog,
+                isLoading = messageViewModel.isConversationLoading,
+                errorMessage = messageViewModel.conversationError,
+                onRetry = { messageViewModel.loadConversation(reservationId) }
             )
         }
     }

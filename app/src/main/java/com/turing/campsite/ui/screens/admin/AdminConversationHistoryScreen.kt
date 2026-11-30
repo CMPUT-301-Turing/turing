@@ -67,7 +67,10 @@ private fun formatTime(timestamp: Timestamp?): String {
 fun AdminConversationHistoryScreen(
     messages: List<Message> = emptyList(),
     onBackClick: () -> Unit,
-    log: MessageLog? = null
+    log: MessageLog? = null,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: (() -> Unit)? = null
 ) {
     val ownerName = log?.ownerName?.ifBlank { null } ?: "Unknown"
     val entrantName = log?.entrantName?.ifBlank { null } ?: "Unknown"
@@ -107,13 +110,24 @@ fun AdminConversationHistoryScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        if (messages.isEmpty()) {
+        if (errorMessage != null) {
+            Text(errorMessage, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+            if (onRetry != null) {
+                androidx.compose.material3.TextButton(onClick = onRetry, enabled = !isLoading) {
+                    Text("Retry")
+                }
+            }
+        }
+        if (isLoading) {
+            androidx.compose.material3.CircularProgressIndicator(color = PrimaryColor)
+            Text("Loading conversation…", color = SecondaryText)
+        } else if (messages.isEmpty() && errorMessage == null) {
             Text(
                 text = "Conversation not found.",
                 fontSize = 14.sp,
                 color = SecondaryText
             )
-        } else {
+        } else if (messages.isNotEmpty()) {
             // Conversation summary
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -200,17 +214,20 @@ fun AdminConversationHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 items(messages, key = { it.id }) { message ->
-                    val isEntrant = message.fromUserId != log?.reservation?.ownerId
+                    val senderId = message.fromUserId
+                    val isOwner = senderId.isNotBlank() && senderId == log?.reservation?.ownerId
+                    val isEntrant = senderId.isNotBlank() && senderId == log?.reservation?.entrantId
+                    val senderLabel = when {
+                        isOwner && !isEntrant -> "Owner · $ownerName"
+                        isEntrant && !isOwner -> "Entrant · $entrantName"
+                        else -> "Unknown sender"
+                    }
 
                     ConversationMessageBubble(
                         message = message.body,
                         timestamp = formatTime(message.createdAt),
-                        senderLabel = if (isEntrant) {
-                            "Entrant · $entrantName"
-                        } else {
-                            "Owner · $ownerName"
-                        },
-                        alignRight = isEntrant
+                        senderLabel = senderLabel,
+                        alignRight = isEntrant && !isOwner
                     )
                 }
 
