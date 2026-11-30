@@ -39,6 +39,7 @@ import com.turing.campsite.data.auth.LocalCurrentUser
 import com.turing.campsite.data.model.UserRole
 import com.turing.campsite.navigation.Routes
 import com.turing.campsite.navigation.switchView
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -74,6 +75,7 @@ fun LoginScreen(navController: NavHostController) {
                 text = "Welcome to Campsite",
                 color = PrimaryColor,
                 fontSize = 28.sp,
+                fontFamily = Fraunces,
                 lineHeight = 34.sp,
                 fontWeight = FontWeight.Bold
             )

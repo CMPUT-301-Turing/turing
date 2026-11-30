@@ -41,7 +41,9 @@ private val CancelledColor = Color(0xFFB45345)
 @Composable
 fun ReservationCard(
     reservation: Reservation,
-    onMessageClick: (() -> Unit)? = null
+    onMessageClick: (() -> Unit)? = null,
+    onCancelClick: (() -> Unit)? = null,
+    onDownloadClick: (() -> Unit)? = null
 ) {
     val statusText = when (reservation.status) {
         ReservationStatus.ACTIVE -> "Confirmed"
@@ -178,14 +180,16 @@ fun ReservationCard(
                         Box(modifier = Modifier.weight(1f)) {
                             ReservationAction(
                                 text = "Cancel reservation",
-                                filled = false
+                                filled = false,
+                                onClick = onCancelClick
                             )
                         }
 
                         Box(modifier = Modifier.weight(1f)) {
                             ReservationAction(
                                 text = "Download",
-                                filled = true
+                                filled = true,
+                                onClick = onDownloadClick
                             )
                         }
                     }
@@ -227,7 +231,8 @@ fun ReservationCard(
                         Box(modifier = Modifier.width(112.dp)) {
                             ReservationAction(
                                 text = "Download",
-                                filled = true
+                                filled = true,
+                                onClick = onDownloadClick
                             )
                         }
                     }

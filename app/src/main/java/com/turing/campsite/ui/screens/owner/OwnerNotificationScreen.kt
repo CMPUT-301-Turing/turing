@@ -30,6 +30,7 @@ import com.turing.campsite.PrimaryColor
 import com.turing.campsite.ui.components.NotificationCard
 import com.turing.campsite.data.model.Notification
 import com.turing.campsite.data.model.Lottery
+import com.turing.campsite.ui.theme.Fraunces
 
 
 private val PageBackground = Color(0xFFF6F4ED)
@@ -89,6 +90,7 @@ fun OwnerNotificationScreen(
                 Text(
                     text = "Notifications",
                     fontSize = 24.sp,
+                    fontFamily = Fraunces,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryColor
                 )
@@ -230,6 +232,7 @@ private fun NewNotificationSheet(
                 Text(
                     text = "New Notification",
                     fontSize = 20.sp,
+                    fontFamily = Fraunces,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryColor
                 )

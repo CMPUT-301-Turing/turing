@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import androidx.compose.ui.platform.LocalConfiguration
+
 import com.turing.campsite.ui.components.CampsiteCover
 import com.turing.campsite.ui.components.CampsiteInformationCard
 import com.turing.campsite.ui.components.CampsitePoliciesCard
@@ -47,9 +49,15 @@ import com.turing.campsite.PrimaryColor
 import com.turing.campsite.data.model.Review
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.data.model.Lottery
+import com.turing.campsite.data.model.Reservation
+import com.turing.campsite.data.model.ReservationStatus
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
-import java.security.acl.Owner
+import com.turing.campsite.ui.viewmodel.ReservationViewModel
+
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -58,16 +66,10 @@ private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
 
 /**
- * Sample booked dates for October 2026.
- */
-private val bookedDates = setOf(23, 24, 25, 30, 31)
-
-
-/**
  * Detailed campsite information for the owner, loaded from Firestore.
  *
- * Loads the campsite and its lottery for [campsiteId], then shows them with
- * the stateless overload below. Navigation is handled through callbacks.
+ * Loads the campsite, lottery and reservations for [campsiteId],
+ * then shows them with the stateless overload below.
  */
 @Composable
 fun OwnerCampsiteFullDetailScreen(
@@ -79,32 +81,40 @@ fun OwnerCampsiteFullDetailScreen(
     onReservationsClick: () -> Unit,
     campsiteViewModel: CampsiteViewModel,
     lotteryViewModel: LotteryViewModel,
+    reservationViewModel: ReservationViewModel,
     campsiteId: String
 ) {
 
     LaunchedEffect(campsiteId) {
-        lotteryViewModel.findBasedOnCampsite(campsiteId)
+        campsiteViewModel.select(campsiteId)
+    }
+
+    LaunchedEffect(campsiteId) {
+        reservationViewModel.loadActiveForCampsite(campsiteId)
+    }
+
+    LaunchedEffect(campsiteId) {
+        lotteryViewModel.selectWithCampID(campsiteId)
     }
 
     OwnerCampsiteFullDetailScreen(
         campsite = campsiteViewModel.selectedCampsite,
-        lotteries = lotteryViewModel.campsiteLotteries,
+        lotteries = listOfNotNull(lotteryViewModel.selectedLottery),
         onBackClick = onBackClick,
         onEditClick = onEditClick,
         onQRCodeClick = onQRCodeClick,
         onEditLotteryClick = onEditLotteryClick,
         onLotteryClick = onLotteryClick,
         onReservationsClick = onReservationsClick,
-        reviews = campsiteViewModel.reviews
+        reviews = campsiteViewModel.reviews,
+        reservations = reservationViewModel.reservations
     )
 }
 
 /**
  * Detailed campsite information for the owner.
  *
- * Stateless: shows the given [campsite], or a "not found" message when it is
- * null. Kept separate from the ViewModel version so screen tests can pass a
- * campsite directly.
+ * Stateless: shows the given campsite and reservations.
  */
 @Composable
 fun OwnerCampsiteFullDetailScreen(
@@ -113,10 +123,11 @@ fun OwnerCampsiteFullDetailScreen(
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
     onQRCodeClick: () -> Unit,
-    onEditLotteryClick: () -> Unit,
-    onLotteryClick: () -> Unit,
+    onEditLotteryClick: (String) -> Unit,
+    onLotteryClick: (String) -> Unit,
     onReservationsClick: () -> Unit,
-    reviews: List<Review> = emptyList()
+    reviews: List<Review> = emptyList(),
+    reservations: List<Reservation> = emptyList()
 ) {
     Column(
         modifier = Modifier
@@ -147,17 +158,18 @@ fun OwnerCampsiteFullDetailScreen(
             Text(
                 text = "Campsite Details",
                 fontSize = 20.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
         }
-        if (campsite == null){
+
+        if (campsite == null) {
             Text(
                 text = "Campsite details not found.",
                 modifier = Modifier.padding(20.dp)
             )
-        }
-        else {
+        } else {
             // Scrollable campsite details
             Column(
                 modifier = Modifier
@@ -193,7 +205,8 @@ fun OwnerCampsiteFullDetailScreen(
                         )
                     }
 
-                    BookedDatesSection()
+
+                    BookedDatesSection(reservations)
 
                     CampsiteInformationCard(
                         campsite.maxOccupancy,
@@ -269,19 +282,65 @@ private fun CampsiteAction(
 }
 
 /**
- * Read-only calendar showing reserved dates.
- *
- * October 2026 starts on a Thursday, so three
- * empty slots precede October 1 in a Monday-first grid.
+ * Read-only calendar showing actual active reservation dates.
  */
 @Composable
-private fun BookedDatesSection() {
-    val weekdays = listOf("M", "T", "W", "T", "F", "S", "S")
+private fun BookedDatesSection(reservations: List<Reservation>) {
+    val calendar = Calendar.getInstance()
+    val year = calendar.get(Calendar.YEAR)
+    val month = calendar.get(Calendar.MONTH)
 
-    val calendarDays: List<Int?> =
-        List(3) { null } +
-                (1..31).map { it } +
-                listOf(null)
+    val configuration = LocalConfiguration.current
+    val locale = configuration.locales[0]
+
+    val firstDay = Calendar.getInstance().apply {
+        set(Calendar.YEAR, year)
+        set(Calendar.MONTH, month)
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+
+    val offset = (firstDay.get(Calendar.DAY_OF_WEEK) + 5) % 7
+    val daysInMonth = firstDay.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val totalCells = ((offset + daysInMonth + 6) / 7) * 7
+
+    val calendarDays: List<Int?> = List(totalCells) { index ->
+        val day = index - offset + 1
+        if (day in 1..daysInMonth) day else null
+    }
+
+    val bookedDates = mutableSetOf<Int>()
+
+    reservations
+        .filter { it.status == ReservationStatus.ACTIVE }
+        .forEach { reservation ->
+            val start = reservation.startDate?.toDate() ?: return@forEach
+            val end = reservation.endDate?.toDate() ?: start
+
+            val current = Calendar.getInstance().apply {
+                time = start
+            }
+
+            val last = Calendar.getInstance().apply {
+                time = end
+            }
+
+            while (!current.after(last)) {
+                if (
+                    current.get(Calendar.YEAR) == year &&
+                    current.get(Calendar.MONTH) == month
+                ) {
+                    bookedDates.add(current.get(Calendar.DAY_OF_MONTH))
+                }
+
+                current.add(Calendar.DAY_OF_MONTH, 1)
+            }
+        }
+
+    val weekdays = listOf("M", "T", "W", "T", "F", "S", "S")
 
     CampsiteDetailCard {
         Row(
@@ -309,7 +368,10 @@ private fun BookedDatesSection() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "October 2026",
+                text = SimpleDateFormat(
+                    "MMMM yyyy",
+                    locale
+                ).format(firstDay.time),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = PrimaryColor
@@ -405,7 +467,11 @@ private fun BookedDatesSection() {
         HorizontalDivider(color = CardBorder)
 
         Text(
-            text = "23–25 & 30–31 October are reserved.",
+            text = if (bookedDates.isEmpty()) {
+                "No active reservations this month."
+            } else {
+                "Dates are loaded from actual campsite reservations."
+            },
             fontSize = 11.sp,
             color = PrimaryColor
         )

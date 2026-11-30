@@ -40,6 +40,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import kotlin.String
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -90,6 +91,7 @@ fun OwnerCampsiteQRCodeScreen(
             Text(
                 text = "QR Code",
                 fontSize = 24.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )

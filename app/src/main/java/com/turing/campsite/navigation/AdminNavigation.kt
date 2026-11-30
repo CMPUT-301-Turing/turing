@@ -27,7 +27,7 @@ import com.turing.campsite.ui.screens.admin.AdminMessageLogScreen
 import com.turing.campsite.ui.screens.admin.AdminBrowseImageScreen
 import com.turing.campsite.ui.screens.admin.ImageType
 import com.turing.campsite.ui.screens.admin.UploadedImage
-import com.turing.campsite.ui.screens.admin.AdminNotificationLogScreen
+import com.turing.campsite.ui.screens.admin.AdminNotificationAuditRoute
 import com.turing.campsite.ui.screens.admin.AdminConversationHistoryScreen
 
 /**
@@ -220,7 +220,7 @@ fun NavGraphBuilder.adminGraph(
         }
 
         roleComposable(requiredRole = UserRole.ADMIN, navController = navController, route = Routes.ADMIN_NOTIFICATION_LOG) {
-            AdminNotificationLogScreen(
+            AdminNotificationAuditRoute(
                 onBackClick = {
                     navController.popBackStack()
                 }

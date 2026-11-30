@@ -49,6 +49,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val SecondaryText = Color(0xFF7A8079)
@@ -97,6 +98,7 @@ fun EntrantQRCodeScreen(
         Text(
             text = "Scan QR code",
             fontSize = 24.sp,
+            fontFamily = Fraunces,
             fontWeight = FontWeight.Bold,
             color = PrimaryColor
         )

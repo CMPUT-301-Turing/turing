@@ -85,14 +85,22 @@ service cloud.firestore {
       allow update: if signedIn()
         && (resource.data.entrantId == request.auth.uid
             || resource.data.ownerId == request.auth.uid
-            || isAdmin());
+            || isAdmin())
+        && (resource.data.status == request.resource.data.status
+            || request.resource.data.status != 'REJECTED'
+            || (resource.data.status == 'ACTIVE'
+                && (resource.data.ownerId == request.auth.uid || isAdmin())
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
     }
 
     match /notifications/{id} {
-      allow read: if (signedIn() && resource.data.toUserId == request.auth.uid) || isAdmin();
+      allow read: if (signedIn() && (resource.data.toUserId == request.auth.uid
+          || resource.data.fromUserId == request.auth.uid)) || isAdmin();
 
 
-      allow create: if request.resource.data.fromUserId == request.auth.uid && signedIn();
+      // fromUserId "" is a system notice the app sends to the signed-in user
+      allow create: if signedIn() && (request.resource.data.fromUserId == request.auth.uid
+          || (request.resource.data.fromUserId == '' && request.resource.data.toUserId == request.auth.uid));
 
       allow update: if signedIn() && resource.data.toUserId == request.auth.uid;
     }
