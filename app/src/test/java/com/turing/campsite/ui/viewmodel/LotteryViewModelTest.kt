@@ -86,20 +86,33 @@ class LotteryViewModelTest {
     @Test
     fun loadForOwner_ownerHasOne_fillsList() = runBlocking<Unit> {
         val owner = mock(DocumentReference::class.java)
+        doReturn("owner1").`when`(owner).id
         doReturn(listOf(lottery)).`when`(repository).listByOwner(owner)
 
         viewModel.loadForOwner(owner)
 
         assertEquals(listOf(lottery), viewModel.ownerLot)
+        verify(repository).listByOwner(owner)
+    }
+
+    @Test
+    fun loadForOwner_repositoryFails_setsErrorMessage() = runBlocking<Unit> {
+        val owner = mock(DocumentReference::class.java)
+        doReturn("owner1").`when`(owner).id
+        doThrow(IllegalStateException("no internet")).`when`(repository).listByOwner(owner)
+
+        viewModel.loadForOwner(owner)
+
+        assertEquals("no internet", viewModel.errorMessage)
+        assertTrue(viewModel.ownerLot.isEmpty())
     }
 
     @Test
     fun loadForOwner_byUid_fillsOwnerList() = runBlocking<Unit> {
         doReturn(listOf(lottery)).`when`(repository).listByOwner("owner1")
-
         viewModel.loadForOwner("owner1")
-
         assertEquals(listOf(lottery), viewModel.ownerLot)
+        verify(repository).listByOwner("owner1")
     }
 
     @Test
