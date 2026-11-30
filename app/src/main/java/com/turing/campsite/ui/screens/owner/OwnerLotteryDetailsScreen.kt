@@ -1,9 +1,11 @@
 
 package com.turing.campsite.ui.screens.owner
 
+import android.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -23,14 +25,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.Timestamp
 
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.model.Campsite
+import com.turing.campsite.data.model.Lottery
+import com.turing.campsite.data.model.LotteryEntry
+import com.turing.campsite.ui.viewmodel.CampsiteViewModel
+import com.turing.campsite.ui.viewmodel.LotteryViewModel
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -39,33 +48,6 @@ private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
 private val PendingBackground = Color(0xFFF2E8D0)
 private val PendingText = Color(0xFF836A3C)
-
-/**
- * Temporary waitlist entrant data.
- */
-private data class WaitlistEntrantPreview(
-    val name: String,
-    val initials: String,
-    val joinedDate: String
-)
-
-/**
- * Sample waitlist matching the Figma design.
- */
-private val sampleWaitlist = listOf(
-    WaitlistEntrantPreview("Amelia Clarke", "AC", "10 Nov 2026"),
-    WaitlistEntrantPreview("Oliver Bennett", "OB", "09 Nov 2026"),
-    WaitlistEntrantPreview("Isla Morgan", "IM", "09 Nov 2026"),
-    WaitlistEntrantPreview("Noah Patel", "NP", "08 Nov 2026"),
-    WaitlistEntrantPreview("Sophie Chen", "SC", "08 Nov 2026"),
-    WaitlistEntrantPreview("Harry Wilson", "HW", "07 Nov 2026"),
-    WaitlistEntrantPreview("Maya Thompson", "MT", "06 Nov 2026"),
-    WaitlistEntrantPreview("Liam Carter", "LC", "05 Nov 2026"),
-    WaitlistEntrantPreview("Emma Brooks", "EB", "04 Nov 2026"),
-    WaitlistEntrantPreview("Alex Morgan", "AM", "03 Nov 2026"),
-    WaitlistEntrantPreview("Grace Lee", "GL", "02 Nov 2026"),
-    WaitlistEntrantPreview("James Parker", "JP", "01 Nov 2026")
-)
 
 /**
  * Read-only details for an owner's campsite lottery.
@@ -78,9 +60,22 @@ private val sampleWaitlist = listOf(
  */
 @Composable
 fun OwnerLotteryDetailsScreen(
+    campsiteViewModel: CampsiteViewModel,
+    lotteryViewModel: LotteryViewModel,
+    lotteryId: String,
     onBackClick: () -> Unit,
-    onSendNotificationClick: () -> Unit
+    onSendNotificationClick: () -> Unit,
+    onEditLotteryClick: () -> Unit
 ) {
+    LaunchedEffect (lotteryId){
+        lotteryViewModel.selectWithLotId(lotteryId)
+    }
+    val lottery = lotteryViewModel.selectedLottery
+    LaunchedEffect(lottery?.campsiteID) {
+        lottery?.let{
+            campsiteViewModel.loadByIds(it.campsiteID)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -135,11 +130,16 @@ fun OwnerLotteryDetailsScreen(
             }
 
             item {
-                LotteryOverviewSection()
+                lottery?.let{
+                    LotteryOverviewSection(
+                        lottery = it,
+                        campsites = campsiteViewModel.campsites)
+                }
             }
 
             item {
-                LotterySystemStatusSection()
+                lottery?.let{
+                    LotterySystemStatusSection(lottery = it) }
             }
 
             item {
@@ -173,12 +173,14 @@ fun OwnerLotteryDetailsScreen(
                     }
 
                     Text(
-                        text = "Send an update to all 12 waitlist entrants.",
+                        text = "Send an update to all waitlist entrants.",
                         fontSize = 11.sp,
                         color = SecondaryText
                     )
                 }
             }
+
+
 
             item {
                 Column(
@@ -200,16 +202,28 @@ fun OwnerLotteryDetailsScreen(
                             shape = RoundedCornerShape(20.dp),
                             color = ChipBackground
                         ) {
-                            Text(
-                                text = "${sampleWaitlist.size} / 100",
-                                modifier = Modifier.padding(
-                                    horizontal = 11.dp,
-                                    vertical = 6.dp
-                                ),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = PrimaryColor
-                            )
+                            if (lottery!= null) {
+                                if (lottery.capOn) {
+                                    val currentCap = lotteryViewModel.entries.size
+                                    val maxCap = lottery.lotteryCap
+                                    Text(
+                                        text = "$currentCap/$maxCap",
+                                        modifier = Modifier.padding(
+                                            horizontal = 11.dp,
+                                            vertical = 6.dp
+                                        ),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = PrimaryColor
+                                    )
+                                } else {
+                                    Text(
+                                        text = "${lotteryViewModel.entries.size} entrants",
+                                        fontSize = 12.sp,
+                                        color = PrimaryColor
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -223,11 +237,35 @@ fun OwnerLotteryDetailsScreen(
 
             // Individual waitlist entrants
             items(
-                items = sampleWaitlist,
-                key = { it.name }
-            ) { entrant ->
-                WaitlistEntrantCard(entrant)
+                items = lotteryViewModel.entries,
+                key = { it.id }
+            ) { lotteryEntry ->
+                WaitlistEntrantCard(lotteryEntry)
             }
+            item {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Button(
+                        onClick = onEditLotteryClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(9.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryColor
+                        )
+                    ) {
+                        Text(
+                            text = "Edit Lottery",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
         }
     }
 }
@@ -236,7 +274,10 @@ fun OwnerLotteryDetailsScreen(
  * Displays participating campsites and lottery dates.
  */
 @Composable
-private fun LotteryOverviewSection() {
+private fun LotteryOverviewSection(
+    lottery: Lottery,
+    campsites: List<Campsite>
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
@@ -276,30 +317,25 @@ private fun LotteryOverviewSection() {
                     )
                 }
             }
+            lottery.campsiteID.forEach{ campsiteId ->
+                val campsite = campsites.find{
+                    it.id == campsiteId
+                }
+                LotteryCampsiteRow(
+                    name = campsite?.name ?: "loading campsite",
+                    location = "Participating campsite"
+                )
 
-            // Participating campsites
-            LotteryCampsiteRow(
-                name = "Pinewood Retreat",
-                location = "New Forest, Hampshire"
-            )
-
-            LotteryCampsiteRow(
-                name = "Riverbend Glade",
-                location = "Dartmoor, Devon"
-            )
+            }
 
             HorizontalDivider(color = CardBorder)
 
             // Registration period
-            LotteryPeriodRow(
-                label = "Registration Period",
-                dateRange = "01–14 Nov 2026"
-            )
-
-            // Booking period
-            LotteryPeriodRow(
-                label = "Booking Period",
-                dateRange = "16–23 Nov 2026"
+            Text(
+                text = "${lottery.winnerCount} winners",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = PrimaryColor
             )
 
             // Number of winners
@@ -325,7 +361,7 @@ private fun LotteryOverviewSection() {
                         )
 
                         Text(
-                            text = "10 winners",
+                            text = "${lottery.winnerCount} winners",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = PrimaryColor
@@ -392,48 +428,12 @@ private fun LotteryCampsiteRow(
 }
 
 /**
- * Reusable display for a lottery date period.
- */
-@Composable
-private fun LotteryPeriodRow(
-    label: String,
-    dateRange: String
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.CalendarMonth,
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-            tint = PrimaryColor
-        )
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                color = SecondaryText
-            )
-
-            Text(
-                text = dateRange,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = PrimaryColor
-            )
-        }
-    }
-}
-
-/**
  * Displays the current automatic lottery draw status.
  */
 @Composable
-private fun LotterySystemStatusSection() {
+private fun LotterySystemStatusSection(
+    lottery: Lottery
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
@@ -465,81 +465,87 @@ private fun LotterySystemStatusSection() {
             }
 
             Text(
-                text = "Automatic Winner Draw: Pending",
-                fontSize = 16.sp,
+                text = "Lottery Status: ${lottery.status}",
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = PrimaryColor
             )
 
             // Pending status badge
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = PendingBackground
-            ) {
-                Text(
-                    text = "• Awaiting registration close",
-                    modifier = Modifier.padding(
-                        horizontal = 10.dp,
-                        vertical = 6.dp
-                    ),
-                    fontSize = 11.sp,
-                    color = PendingText
-                )
+            if (lottery.status.lowercase() == "active"){
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = PendingBackground
+                ) {
+                    Text(
+                        text = "• Awaiting registration close",
+                        modifier = Modifier.padding(
+                            horizontal = 10.dp,
+                            vertical = 6.dp
+                        ),
+                        fontSize = 11.sp,
+                        color = PendingText
+                    )
+                }
+            }
+            else{
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = PendingBackground
+                ) {
+                    Text(
+                        text = "• Registration closed",
+                        modifier = Modifier.padding(
+                            horizontal = 10.dp,
+                            vertical = 6.dp
+                        ),
+                        fontSize = 11.sp,
+                        color = PendingText
+                    )
+                }
             }
 
             // Timeline dates
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "01 Nov · Opened",
-                    fontSize = 11.sp,
-                    color = SecondaryText
-                )
-
-                Text(
-                    text = "10 Nov · Today",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = PrimaryColor
-                )
-            }
-
-            // Static progress indicator
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .background(
-                        ChipBackground,
-                        RoundedCornerShape(4.dp)
+            lottery.registrationStart?.let{regStart ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Registration opened:",
+                        fontSize = 12.sp,
+                        color = SecondaryText
                     )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.7f)
-                        .fillMaxHeight()
-                        .background(
-                            PrimaryColor,
-                            RoundedCornerShape(4.dp)
-                        )
-                )
+
+                    Text(
+                        text = formatDate(regStart),
+                        fontSize = 12.sp,
+                        color = SecondaryText
+                    )
+                }
             }
 
-            Text(
-                text = "○ Auto draw · 15 Nov 2026, 00:00 GMT",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = PrimaryColor
-            )
+            lottery.registrationEnd?.let{regEnd ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Registration closes:",
+                        fontSize = 12.sp,
+                        color = SecondaryText
+                    )
 
+                    Text(
+                        text = formatDate(regEnd),
+                        fontSize = 12.sp,
+                        color = SecondaryText
+                    )
+                }
+            }
             Text(
-                text = "Registration closes 14 Nov at 23:59 GMT. " +
-                        "The system will then select 10 winners, " +
-                        "before booking opens on 16 Nov.",
+                text = "System will select ${lottery.winnerCount} winners after registration period ends",
                 fontSize = 12.sp,
-                lineHeight = 18.sp,
                 color = SecondaryText
             )
         }
@@ -551,7 +557,7 @@ private fun LotterySystemStatusSection() {
  */
 @Composable
 private fun WaitlistEntrantCard(
-    entrant: WaitlistEntrantPreview
+    entrant: LotteryEntry
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -564,37 +570,30 @@ private fun WaitlistEntrantCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Initials avatar
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(ChipBackground, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = entrant.initials,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = PrimaryColor
-                )
-            }
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = entrant.name,
+                    text = entrant.entrantId,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PrimaryColor
                 )
 
                 Text(
-                    text = "Joined ${entrant.joinedDate}",
+                    text = "Joined ${entrant.joinedAt}",
                     fontSize = 11.sp,
                     color = SecondaryText
                 )
             }
         }
     }
+}
+
+private fun formatDate(timestamp: Timestamp): String{
+    return java.text.SimpleDateFormat(
+        "dd MMM yyyy",
+        java.util.Locale.getDefault()
+    ).format(timestamp.toDate())
 }

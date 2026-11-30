@@ -1,6 +1,7 @@
 package com.turing.campsite.navigation
 
 import android.net.Uri
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -14,8 +15,11 @@ import com.google.firebase.firestore.firestore
 import com.turing.campsite.data.auth.DeviceAuthManager
 
 import com.turing.campsite.data.auth.LocalCurrentUid
+import com.turing.campsite.ui.components.LotteryFormData
 import com.turing.campsite.ui.mapper.toCampsite
 import com.turing.campsite.ui.mapper.toLottery
+import com.turing.campsite.ui.mapper.toLotteryFormData
+import com.turing.campsite.ui.mapper.toUpdatedLottery
 import com.turing.campsite.ui.screens.owner.OwnerActiveLotteriesScreen
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
 import com.turing.campsite.ui.screens.owner.OwnerHomeScreen
@@ -74,10 +78,10 @@ fun NavGraphBuilder.ownerGraph(
                 onCreateLotteryClick = {
                     navController.navigate(Routes.OWNER_CREATE_LOTTERY)
                 },
-                //onActiveLotteryClick = {
-               //     navController.navigate(Routes.OWNER_ACTIVE_LOTTERIES)
+                onActiveLotteryClick = {
+                    navController.navigate(Routes.OWNER_ACTIVE_LOTTERIES)
 
-               // },
+                },
                // onOpenLotteriesClick = {
                   //  navController.navigate(Routes.OWNER_OPEN_LOTTERIES)
 
@@ -141,13 +145,12 @@ fun NavGraphBuilder.ownerGraph(
                     navController.navigate(Routes.OWNER_EDIT_CAMPSITE)
                 },
                 onQRCodeClick = {
-                    navController.navigate(Routes.OWNER_CAMPSITE_QR_CODE)
                 },
-                onEditLotteryClick = {
-                    navController.navigate(Routes.OWNER_EDIT_LOTTERY)
+                onEditLotteryClick = {lotteryId ->
+                    navController.navigate("${Routes.OWNER_EDIT_LOTTERY}/${Uri.encode(lotteryId)}")
                 },
-                onLotteryClick = {
-                    navController.navigate(Routes.OWNER_LOTTERY_DETAILS)
+                onLotteryClick = { lotteryId ->
+                    navController.navigate("${Routes.OWNER_LOTTERY_DETAILS}/${Uri.encode(lotteryId)}")
                 },
                 onReservationsClick = {
                     navController.navigate(Routes.OWNER_CAMPSITE_HISTORY)
@@ -180,14 +183,28 @@ fun NavGraphBuilder.ownerGraph(
             )
         }
 
-        composable(Routes.OWNER_LOTTERY_DETAILS) {
+        composable("${Routes.OWNER_LOTTERY_DETAILS}/{lotteryId}") { backStackEntry ->
+            val lotteryId = backStackEntry.arguments?.getString("lotteryId").orEmpty()
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry("ownerGraph")
+            }
+            val sharedLV: LotteryViewModel = viewModel(parent)
+            val shared: CampsiteViewModel = viewModel(parent)
+            val ownerId = LocalCurrentUid.current
             OwnerLotteryDetailsScreen(
+                lotteryViewModel = sharedLV,
+                campsiteViewModel = shared,
+                lotteryId = lotteryId,
                 onBackClick = {
                     navController.popBackStack()
                 },
                 onSendNotificationClick = {
                     navController.navigate(Routes.OWNER_NOTIFICATION)
+                },
+                onEditLotteryClick = {
+                    navController.navigate("${Routes.OWNER_EDIT_LOTTERY}/${Uri.encode(lotteryId)}")
                 }
+
             )
         }
 
@@ -217,57 +234,79 @@ fun NavGraphBuilder.ownerGraph(
                 }
             )
         }
-/**
+
         composable(Routes.OWNER_ACTIVE_LOTTERIES) { backStackEntry ->
             val parent = remember(backStackEntry) {
                 navController.getBackStackEntry("ownerGraph")
             }
             val sharedLV: LotteryViewModel = viewModel(parent)
-            LaunchedEffect(backStackEntry) {
-                val ownerId = TempUser.UID
+            val ownerId = LocalCurrentUid.current
+            LaunchedEffect(backStackEntry, ownerId) {
                 if (ownerId.isNotBlank()){
-                    sharedLV.loadForOwner(Firebase.firestore.collection("users").document(ownerId))
+                    sharedLV.loadForOwner(ownerId)
                 }
             }
             OwnerActiveLotteriesScreen(
-                sharedLV.
+                ownerId = ownerId,
                 lotteryViewModel = sharedLV,
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onLotteryClick = {
-                    navController.navigate(Routes.OWNER_LOTTERY_DETAILS)
+                onLotteryClick = { lotteryId: String ->
+                    navController.navigate(
+                        "${Routes.OWNER_LOTTERY_DETAILS}/${Uri.encode(lotteryId)}")
                 }
             )
         }
 
         // Edit Lottery
-        composable(Routes.OWNER_EDIT_LOTTERY) { backStackEntry ->
-            val parent = remember(backStackEntry) {
-                navController.getBackStackEntry("ownerGraph")
-            }
-            val shared: CampsiteViewModel = viewModel(parent)
-            val sharedLV: LotteryViewModel = viewModel(parent)
+composable("${Routes.OWNER_EDIT_LOTTERY}/{lotteryId}") { backStackEntry ->
+    val lotteryId = backStackEntry.arguments?.getString("lotteryId").orEmpty()
+    val parent = remember(backStackEntry) {
+        navController.getBackStackEntry("ownerGraph")
+    }
+    val shared: CampsiteViewModel = viewModel(parent)
+    val sharedLV: LotteryViewModel = viewModel(parent)
+    val ownerId = LocalCurrentUid.current
 
-            OwnerEditLotteryScreen(
-                lotteryViewModel = sharedLV,
-                campsites = shared.ownerCampsites,
-                onBackClick = {
-                    navController.popBackStack()
-                },
-                onUpdateClick = { formData ->
-                    val ownerId = TempUser.UID
-                    if (!shared.isLoading && !sharedLV.isLoading && ownerId.isNotBlank()) {
-                        sharedLV.add(
-                            formData.toLottery(ownerId, sharedLV.campsiteList)
-                        ) {
-                            navController.popBackStack()
-                        }
+    LaunchedEffect(lotteryId) {
+        if (lotteryId.isNotBlank()){
+            sharedLV.selectWithLotId(lotteryId)
+        }
+    }
+    val lottery = sharedLV.selectedLottery
+    if (lottery != null && lottery.id == lotteryId) {
+
+        OwnerEditLotteryScreen(
+            currentOwnerId = ownerId,
+            initialData = sharedLV.selectedLottery?.toLotteryFormData() ?: LotteryFormData(),
+            lotteryViewModel = sharedLV,
+            campsites = shared.ownerCampsites,
+            onBackClick = { navController.popBackStack() },
+            onUpdateClick = { formData ->
+                val currentLottery = sharedLV.selectedLottery
+
+                if (
+                    currentLottery != null &&
+                    !shared.isLoading &&
+                    !sharedLV.isLoading &&
+                    ownerId.isNotBlank()
+                ) {
+                    val updatedLottery = formData.toUpdatedLottery(
+                        existing = currentLottery
+                    )
+                    sharedLV.update(updatedLottery){
+                        navController.popBackStack()
                     }
                 }
-            )
-        }
-**/
+            }
+        )
+    } else {
+        CircularProgressIndicator()
+    }
+
+}
+
         composable(Routes.OWNER_CAMPSITE_QR_CODE) {
             OwnerCampsiteQRCodeScreen(
                 onBackClick = {
