@@ -54,7 +54,7 @@ fun AdminCampsiteDetailsScreen(
             }
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                CampsiteCover(campsite.name, campsite.location)
+                CampsiteCover(campsite.name, campsite.location, campsite.imageUrl)
                 Column(
                     Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -65,7 +65,7 @@ fun AdminCampsiteDetailsScreen(
                         tags = campsite.tags,
                         statusLabel = campsite.statusLabel
                     )
-                    CampsiteLocationCard(campsite.location)
+                    CampsiteLocationCard(campsite.location, campsite.mapLocation )
                     CampsiteReviewsSection(
                         rating = "%.2f".format(campsite.ratingAverage),
                         reviewCount = campsite.ratingCount,

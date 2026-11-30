@@ -27,7 +27,6 @@ import com.turing.campsite.ui.screens.owner.OwnerHomeScreen
 import com.turing.campsite.ui.screens.owner.OwnerRegisterNewCampsiteScreen
 import com.turing.campsite.ui.screens.owner.OwnerCampsiteFullDetailScreen
 import com.turing.campsite.ui.screens.owner.OwnerCampsiteHistoryScreen
-import com.turing.campsite.ui.screens.owner.OwnerMessageScreen
 import com.turing.campsite.ui.screens.owner.OwnerLotteryDetailsScreen
 import com.turing.campsite.ui.screens.owner.OwnerEditLotteryScreen
 import com.turing.campsite.ui.screens.owner.OwnerCreateLotteryScreen
@@ -120,8 +119,28 @@ fun NavGraphBuilder.ownerGraph(
             )
         }
 
-        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_EDIT_CAMPSITE) {
+//        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_EDIT_CAMPSITE) {
+//            OwnerEditCampsiteScreen(
+//                onBackClick = {
+//                    navController.popBackStack()
+//                }
+//            )
+//        }
+        roleComposable(
+            requiredRole = UserRole.OWNER,
+            navController = navController,
+            route = "${Routes.OWNER_EDIT_CAMPSITE}/{campsiteId}"
+        ) { backStackEntry ->
+            val campsiteId = backStackEntry.arguments?.getString("campsiteId").orEmpty()
+
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry("ownerGraph")
+            }
+            val shared: CampsiteViewModel = viewModel(parent)
+
             OwnerEditCampsiteScreen(
+                campsiteId = campsiteId,
+                campsiteViewModel = shared,
                 onBackClick = {
                     navController.popBackStack()
                 }
@@ -143,7 +162,7 @@ fun NavGraphBuilder.ownerGraph(
                     navController.popBackStack()
                 },
                 onEditClick = {
-                    navController.navigate(Routes.OWNER_EDIT_CAMPSITE)
+                    navController.navigate("${Routes.OWNER_EDIT_CAMPSITE}/$campsiteId")
                 },
                 onQRCodeClick = {
                     // Append the campsiteId to the route
@@ -164,8 +183,22 @@ fun NavGraphBuilder.ownerGraph(
             )
         }
 
-        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_CAMPSITE_HISTORY) {
+        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_CAMPSITE_HISTORY) { backStackEntry ->
+            // The campsite opened on the details screen before this one
+            val parent = remember(backStackEntry) {
+                navController.getBackStackEntry("ownerGraph")
+            }
+            val shared: CampsiteViewModel = viewModel(parent)
+            val campsite = shared.selectedCampsite
             val reservationViewModel: ReservationViewModel = viewModel()
+            val userViewModel: UserViewModel = viewModel()
+            val ownerId = LocalCurrentUid.current
+            LaunchedEffect(ownerId) {
+                if (ownerId.isNotBlank()) {
+                    reservationViewModel.loadForOwner(ownerId)
+                    userViewModel.loadAll()
+                }
+            }
 
             OwnerCampsiteHistoryScreen(
                 reservationViewModel = reservationViewModel,
@@ -173,19 +206,21 @@ fun NavGraphBuilder.ownerGraph(
                     navController.popBackStack()
                 },
                 onMessageClick = { reservationId ->
-                    navController.navigate(Routes.OWNER_MESSAGE)
+                    navController.navigate("${Routes.OWNER_MESSAGE}/${Uri.encode(reservationId)}")
                 },
                 onRejectClick = { reservationId ->
                     reservationViewModel.reject(reservationId)
-                }
+                },
+                reservations = reservationViewModel.reservations.filter { it.campsiteId == campsite?.id },
+                entrantNames = userViewModel.users.associate { it.id to it.name },
+                campsiteName = campsite?.name.orEmpty()
             )
         }
 
-        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = Routes.OWNER_MESSAGE) {
-            OwnerMessageScreen(
-                onBackClick = {
-                    navController.popBackStack()
-                }
+        roleComposable(requiredRole = UserRole.OWNER, navController = navController, route = "${Routes.OWNER_MESSAGE}/{reservationId}") { backStackEntry ->
+            ReservationChat(
+                reservationId = backStackEntry.arguments?.getString("reservationId").orEmpty(),
+                onBackClick = { navController.popBackStack() }
             )
         }
 

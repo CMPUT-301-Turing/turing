@@ -87,12 +87,22 @@ private fun formatDate(timestamp: com.google.firebase.Timestamp?): String {
     return format.format(date)
 }
 
+/**
+ * Displays reservations for campsites owned by the user.
+ *
+ * @param reservations the reservations to list
+ * @param entrantNames entrant names by uid, so cards show names instead of uids
+ * @param campsiteName the campsite the reservations are for, or null for samples
+ */
 @Composable
 fun OwnerCampsiteHistoryScreen(
     reservationViewModel: ReservationViewModel,
     onBackClick: () -> Unit,
     onMessageClick: (String) -> Unit,
-    onRejectClick: (String) -> Unit
+    onRejectClick: (String) -> Unit,
+    reservations: List<Reservation> = sampleReservations,
+    entrantNames: Map<String, String> = emptyMap(),
+    campsiteName: String? = null
 ) {
     var selectedSection by rememberSaveable {
         mutableStateOf(ReservationSection.ACTIVE)
@@ -106,7 +116,7 @@ fun OwnerCampsiteHistoryScreen(
         }
     }
 
-    val visibleReservations = reservationViewModel.reservations.filter {
+    val visibleReservations = reservations.filter {
         when (selectedSection) {
             ReservationSection.ACTIVE -> it.status == ReservationStatus.ACTIVE
             ReservationSection.PAST -> it.status == ReservationStatus.COMPLETED
@@ -179,7 +189,7 @@ fun OwnerCampsiteHistoryScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "All campsites · As of 20 Oct 2026",
+            text = campsiteName ?: "All campsites · As of 20 Oct 2026",
             fontSize = 11.sp,
             color = SecondaryText
         )
@@ -196,11 +206,13 @@ fun OwnerCampsiteHistoryScreen(
             ) { reservation ->
                 OwnerReservationCard(
                     reservation = reservation,
+                    entrantName = entrantNames[reservation.entrantId] ?: reservation.entrantId,
+                    campsiteName = campsiteName ?: reservation.campsiteId,
                     onMessageClick = {
                         onMessageClick(reservation.id)
                     },
                     onRejectClick = {
-                        reservationViewModel.reject(reservation.id)
+                        
                         onRejectClick(reservation.id)
                     }
                 )
@@ -293,6 +305,8 @@ private fun ReservationSectionTabs(
 @Composable
 private fun OwnerReservationCard(
     reservation: Reservation,
+    entrantName: String,
+    campsiteName: String,
     onMessageClick: () -> Unit,
     onRejectClick: () -> Unit
 ) {
@@ -316,14 +330,14 @@ private fun OwnerReservationCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = reservation.entrantId,
+                        text = entrantName,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = PrimaryColor
                     )
 
                     Text(
-                        text = reservation.campsiteId,
+                        text = campsiteName,
                         fontSize = 12.sp,
                         color = PrimaryColor
                     )

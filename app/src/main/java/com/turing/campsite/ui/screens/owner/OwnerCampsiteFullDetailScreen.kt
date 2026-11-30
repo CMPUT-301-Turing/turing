@@ -162,7 +162,7 @@ fun OwnerCampsiteFullDetailScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
-                CampsiteCover(campsite.name, campsite.location)
+                CampsiteCover(campsite.name, campsite.location, campsite.imageUrl)
 
                 Column(
                     modifier = Modifier.padding(
@@ -212,7 +212,11 @@ fun OwnerCampsiteFullDetailScreen(
                         reviews = reviews
                     )
 
-                    CampsitePoliciesCard(campsite.rulesText)
+                    CampsitePoliciesCard(
+                        rulesText = campsite.rulesText,
+                        cancellationPolicy = campsite.cancellationPolicy,
+                        confirmationRequired = campsite.confirmationRequired
+                    )
 
                     CampsiteViewSection(
                         onLotteryClick = onLotteryClick,

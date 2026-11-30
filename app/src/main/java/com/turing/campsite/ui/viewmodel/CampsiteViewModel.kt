@@ -128,11 +128,31 @@ class CampsiteViewModel(
      *
      * @param campsite the edited campsite; its id must already be set
      */
-    fun update(campsite: Campsite) {
+    fun update(campsite: Campsite, onSuccess: () -> Unit = {}) {
         launchCall {
             repository.update(campsite)
             campsites = campsites.map { if (it.id == campsite.id) campsite else it }
+            ownerCampsites = ownerCampsites.map { if (it.id == campsite.id) campsite else it }
             if (selectedCampsite?.id == campsite.id) selectedCampsite = campsite
+            onSuccess()
+        }
+    }
+
+    /**
+     * Saves a new campsite photo, or removes it when image is empty, and
+     * updates every loaded copy of that campsite.
+     *
+     * @param campsiteId the Firestore document id of the campsite
+     * @param image the photo as a Base64 JPEG, or empty to remove it
+     */
+    fun setImage(campsiteId: String, image: String) {
+        launchCall {
+            repository.setImage(campsiteId, image)
+            campsites = campsites.map { if (it.id == campsiteId) it.copy(imageUrl = image) else it }
+            ownerCampsites = ownerCampsites.map { if (it.id == campsiteId) it.copy(imageUrl = image) else it }
+            if (selectedCampsite?.id == campsiteId) {
+                selectedCampsite = selectedCampsite?.copy(imageUrl = image)
+            }
         }
     }
 

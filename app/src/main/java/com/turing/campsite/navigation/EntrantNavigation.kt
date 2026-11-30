@@ -78,7 +78,17 @@ fun NavGraphBuilder.entrantGraph(
     ) {
         val reservationViewModel: ReservationViewModel = viewModel()
         EntrantCampsiteListScreen(
-            reservationViewModel = reservationViewModel
+            reservationViewModel = reservationViewModel,
+            onMessageClick = { reservation ->
+                navController.navigate("${Routes.ENTRANT_MESSAGE}/${Uri.encode(reservation.id)}")
+            }
+        )
+    }
+
+    roleComposable(requiredRole = UserRole.ENTRANT, navController = navController, route = "${Routes.ENTRANT_MESSAGE}/{reservationId}") { backStackEntry ->
+        ReservationChat(
+            reservationId = backStackEntry.arguments?.getString("reservationId").orEmpty(),
+            onBackClick = { navController.popBackStack() }
         )
     }
 

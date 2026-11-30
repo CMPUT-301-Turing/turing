@@ -4,6 +4,7 @@
 package com.turing.campsite.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +40,29 @@ import com.turing.campsite.data.model.Review
 import java.text.SimpleDateFormat
 import java.util.Locale
 import com.turing.campsite.data.model.Campsite
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.outlined.ArrowOutward
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -55,7 +80,16 @@ fun ColumnScope.CampsiteDetailsContent(
 ) {
     Spacer(modifier = Modifier.height(2.dp))
 
-    CampsitePhotoGallery(imageColor = Color(0xFF82967A))
+    if (campsite.imageUrl.isNotBlank()) {
+        CampsitePhoto(
+            image = campsite.imageUrl,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+        )
+    } else {
+        CampsitePhotoGallery(imageColor = Color(0xFF82967A))
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -129,7 +163,7 @@ fun ColumnScope.CampsiteDetailsContent(
         )
     }
 
-    CampsiteLocationCard(campsite.location)
+    CampsiteLocationCard(campsite.location, campsite.mapLocation)
 
     CampsiteReviewsSection(
         rating = "%.2f".format(campsite.ratingAverage),
@@ -205,14 +239,20 @@ private fun CampsitePhotoPlaceholder(
     }
 }
 
+
 @Composable
 fun CampsiteLocationCard(
-    location: String
+    location: String, // e.g., "Dartmoor, Devon"
+    mapLocation: String // e.g., "51.5074, -0.1278" (Pass this from your Campsite data)
 ) {
+    var showMapDialog by remember { mutableStateOf(false) }
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { showMapDialog = true }, // Open dialog on click
         shape = RoundedCornerShape(10.dp),
-        color = ChipBackground
+        color = Color(0xFFE8EFE3) // ChipBackground
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -223,7 +263,7 @@ fun CampsiteLocationCard(
                 imageVector = Icons.Outlined.Place,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = PrimaryColor
+                tint = Color(0xFF386641) // PrimaryColor
             )
 
             Column(
@@ -234,13 +274,13 @@ fun CampsiteLocationCard(
                     text = location,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = PrimaryColor
+                    color = Color(0xFF386641)
                 )
 
                 Text(
                     text = "View location & directions",
                     fontSize = 11.sp,
-                    color = SecondaryText
+                    color = Color(0xFF7A8079)
                 )
             }
 
@@ -248,12 +288,90 @@ fun CampsiteLocationCard(
                 imageVector = Icons.Outlined.ArrowOutward,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = PrimaryColor
+                tint = Color(0xFF386641)
             )
         }
     }
-}
 
+    // 👇 Show the Map Dialog
+    if (showMapDialog) {
+        InAppMapDialog(
+            locationName = location,
+            coordinateString = mapLocation,
+            onDismiss = { showMapDialog = false }
+        )
+    }
+}
+@Composable
+fun InAppMapDialog(
+    locationName: String,
+    coordinateString: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+
+    // Try to parse the "lat, lng" string. Default to London if it's empty or invalid.
+    val latLng = remember(coordinateString) {
+        try {
+            val parts = coordinateString.split(",")
+            if (parts.size == 2) {
+                LatLng(parts[0].trim().toDouble(), parts[1].trim().toDouble())
+            } else {
+                LatLng(51.5074, -0.1278) // Default fallback
+            }
+        } catch (e: Exception) {
+            LatLng(51.5074, -0.1278)
+        }
+    }
+
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(latLng, 14f)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(450.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = Color.White
+        ) {
+            Column {
+                // Header
+                Text(
+                    text = locationName,
+                    modifier = Modifier.padding(16.dp),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Color(0xFF386641)
+                )
+
+                // In-App Google Map
+                GoogleMap(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    cameraPositionState = cameraPositionState
+                ) {
+                    Marker(
+                        state = MarkerState(position = latLng),
+                        title = locationName
+                    )
+                }
+
+                // Close Button
+                Text(
+                    text = "Close Map",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onDismiss() }
+                        .padding(16.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    color = Color(0xFF7A8079),
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
 @Composable
 fun CampsiteReviewsSection(
     rating: String,
@@ -368,7 +486,8 @@ fun CampsiteReviewsSection(
 @Composable
 fun CampsiteCover(
     name: String,
-    location: String
+    location: String,
+    image: String = ""
 ) {
     Box(
         modifier = Modifier
@@ -384,14 +503,35 @@ fun CampsiteCover(
                 )
             )
     ) {
-        Icon(
-            imageVector = Icons.Outlined.Terrain,
-            contentDescription = null,
-            modifier = Modifier
-                .size(72.dp)
-                .align(Alignment.Center),
-            tint = Color.White.copy(alpha = 0.45f)
-        )
+        val photo = remember(image) { decodeImage(image) }
+        if (photo != null) {
+            Image(
+                bitmap = photo,
+                contentDescription = "Campsite photo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Darken the bottom so the white name stays readable
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0xCC243B30))
+                        )
+                    )
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.Terrain,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(72.dp)
+                    .align(Alignment.Center),
+                tint = Color.White.copy(alpha = 0.45f)
+            )
+        }
 
         Column(
             modifier = Modifier
