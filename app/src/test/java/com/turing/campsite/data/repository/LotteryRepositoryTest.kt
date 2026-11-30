@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
+ * Scope: Campsite cascade integration and required ownerId compatibility updates.
+ */
 package com.turing.campsite.data.repository
 
 import com.google.firebase.Timestamp
@@ -15,6 +18,168 @@ import org.mockito.Mockito.*
  * Covers local mapping, branching and error behavior; does not verify live persistence or security rules.
  */
 class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
+
+    private val ownerUid = "K8n2mP4rT6vW0xY3zA5bC7dE9fG1"
+    private val coownerUid = "H2j4kL6mN8pQ0rS3tU5vW7xY9zA1"
+    private val thirdUid = "B2c4dE6fG8hJ0kL3mN5pQ7rS9tU1"
+
+    private fun removalTransaction(
+        sites: List<String>, owners: Map<String, String?>,
+        organizer: String = ownerUid, ownerList: List<String> = listOf(coownerUid),
+        gates: List<String> = listOf("campsite-to-remove"), blocked: Set<String> = emptySet()
+    ): Transaction {
+        val tx = mock(Transaction::class.java)
+        val lottery = mock(DocumentSnapshot::class.java)
+        doReturn(true).`when`(lottery).exists()
+        doReturn(sites).`when`(lottery).get("campsiteID")
+        doReturn(gates).`when`(lottery).get("removingCampsiteIds")
+        doReturn(organizer).`when`(lottery).getString("ownerId")
+        doReturn(ownerList).`when`(lottery).get("ownerList")
+        doReturn(lottery).`when`(tx).get(doc)
+        for ((name, values) in listOf("campsites" to owners, "deletedUsers" to
+                (owners.values.filterNotNull() + organizer).associateWith { it })) {
+            val group = mock(CollectionReference::class.java)
+            doReturn(group).`when`(db).collection(name)
+            for ((id, owner) in values) {
+                val ref = mock(DocumentReference::class.java)
+                val data = mock(DocumentSnapshot::class.java)
+                doReturn(ref).`when`(group).document(id)
+                doReturn(data).`when`(tx).get(ref)
+                doReturn(if (name == "deletedUsers") id in blocked else owner != null).`when`(data).exists()
+                doReturn(owner).`when`(data).getString("ownerId")
+                if (name == "deletedUsers" && id in blocked) {
+                    doReturn("DELETING").`when`(data).getString("status")
+                    doReturn(true).`when`(data).getBoolean("planCaptured")
+                    doReturn(listOf("id")).`when`(data).get("lotteryIds")
+                }
+            }
+        }
+        doAnswer { call ->
+            try { completed(call.getArgument<Transaction.Function<Any>>(0).apply(tx)) }
+            catch (failure: Exception) { failed<Any>(failure) }
+        }.`when`(db).runTransaction(any<Transaction.Function<Any>>() ?: Transaction.Function { Unit })
+        return tx
+    }
+
+    private fun assertRetained(tx: Transaction, sites: List<String>, organizer: String, owners: List<String>, gates: List<String> = emptyList()) {
+        verify(tx).update(doc, mapOf("campsiteID" to sites, "ownerId" to organizer,
+            "ownerList" to owners, "removingCampsiteIds" to gates))
+        val calls = mockingDetails(tx).invocations
+        val write = calls.single { it.method.name == "update" }
+        assertTrue(calls.filter { it.method.name == "get" }.all { it.sequenceNumber < write.sequenceNumber })
+    }
+
+    @Test fun removeCampsite_lastCoownerSite_cleansLegacyOwnersAndPreservesOtherGate() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("campsite-to-remove", "survivor", "third-site"),
+            mapOf("survivor" to ownerUid, "third-site" to thirdUid),
+            ownerList = listOf(ownerUid, coownerUid, thirdUid, thirdUid),
+            gates = listOf("campsite-to-remove", "third-site"))
+        assertEquals(CampsiteLotteryRemoval.RETAINED, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        assertRetained(tx, listOf("survivor", "third-site"), ownerUid, listOf(thirdUid), listOf("third-site"))
+    }
+
+    @Test fun removeCampsite_ownerHasAnotherSite_keepsOrganizerAndCoowners() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("campsite-to-remove", "survivor", "coowner-site"),
+            mapOf("survivor" to ownerUid, "coowner-site" to coownerUid))
+        assertEquals(CampsiteLotteryRemoval.RETAINED, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        assertRetained(tx, listOf("survivor", "coowner-site"), ownerUid, listOf(coownerUid))
+    }
+
+    @Test fun removeCampsite_lastOrganizerSite_promotesFirstSurvivingOwner() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("campsite-to-remove", "survivor", "third-site"),
+            mapOf("survivor" to coownerUid, "third-site" to thirdUid), ownerList = listOf(thirdUid, coownerUid))
+        assertEquals(CampsiteLotteryRemoval.RETAINED, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        assertRetained(tx, listOf("survivor", "third-site"), coownerUid, listOf(thirdUid))
+    }
+
+    @Test fun removeCampsite_coownerHasAnotherSite_keepsThemInOwnerList() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("campsite-to-remove", "survivor", "coowner-site"),
+            mapOf("survivor" to ownerUid, "coowner-site" to coownerUid))
+        assertEquals(CampsiteLotteryRemoval.RETAINED, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        assertRetained(tx, listOf("survivor", "coowner-site"), ownerUid, listOf(coownerUid))
+    }
+
+    @Test fun removeCampsite_blockedSuccessor_usesNextSurvivingOwner() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("campsite-to-remove", "survivor", "third-site"),
+            mapOf("survivor" to coownerUid, "third-site" to thirdUid),
+            ownerList = listOf(coownerUid, thirdUid), blocked = setOf(coownerUid))
+        assertEquals(CampsiteLotteryRemoval.RETAINED, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        assertRetained(tx, listOf("survivor", "third-site"), thirdUid, emptyList())
+    }
+
+    @Test fun removeCampsite_profileCleanup_doesNotRestoreDeletingCoowner() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("campsite-to-remove", "another-deleting-site", "survivor"),
+            mapOf("another-deleting-site" to coownerUid, "survivor" to ownerUid),
+            ownerList = emptyList(), blocked = setOf(coownerUid))
+        assertEquals(CampsiteLotteryRemoval.RETAINED, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        assertRetained(tx, listOf("another-deleting-site", "survivor"), ownerUid, emptyList())
+    }
+
+    @Test fun removeCampsite_allOwnedSitesProfileCleanup_keepsBlockedOrganizerUntilLastSite() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("campsite-to-remove", "survivor"),
+            mapOf("survivor" to ownerUid), ownerList = emptyList(), blocked = setOf(ownerUid))
+        assertEquals(CampsiteLotteryRemoval.RETAINED, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        assertRetained(tx, listOf("survivor"), ownerUid, emptyList())
+    }
+
+    @Test fun removeCampsite_lastSite_leavesLastLinkAndGateForEntryCleanup() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("campsite-to-remove"), emptyMap())
+        assertEquals(CampsiteLotteryRemoval.DELETE_LOTTERY, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        verify(tx, never()).update(eq(doc), anyMap<String, Any>())
+        verify(tx, never()).delete(any(DocumentReference::class.java))
+    }
+
+    @Test fun removeCampsite_alreadyDetached_doesNotWrite() = runBlocking<Unit> {
+        val tx = removalTransaction(listOf("survivor"), emptyMap())
+        assertEquals(CampsiteLotteryRemoval.ALREADY_REMOVED, LotteryRepository().removeCampsite("id", "campsite-to-remove"))
+        verify(tx, never()).update(eq(doc), anyMap<String, Any>())
+    }
+
+    @Test fun removeCampsite_missingSiteOrIncompleteOwnership_failsBeforeWriting() = runBlocking<Unit> {
+        for (owner in listOf(null, "", thirdUid)) {
+            val tx = removalTransaction(listOf("campsite-to-remove", "survivor"), mapOf("survivor" to owner))
+            try {
+                LotteryRepository().removeCampsite("id", "campsite-to-remove")
+                fail("Expected incomplete survivor metadata to prevent detachment")
+            } catch (_: IllegalStateException) { }
+            verify(tx, never()).update(eq(doc), anyMap<String, Any>())
+        }
+    }
+
+    private fun ownershipTransaction(owner: String, owners: List<String>, exists: Boolean = true): Transaction {
+        val transaction = mock(Transaction::class.java)
+        val snapshot = mock(DocumentSnapshot::class.java)
+        doReturn(exists).`when`(snapshot).exists()
+        doReturn(owner).`when`(snapshot).getString("ownerId")
+        doReturn(owners).`when`(snapshot).get("ownerList")
+        doReturn(snapshot).`when`(transaction).get(doc)
+        doAnswer { call ->
+            val action = call.getArgument<Transaction.Function<Unit>>(0)
+            completed(action.apply(transaction))
+        }.`when`(db).runTransaction(any<Transaction.Function<Unit>>() ?: Transaction.Function { Unit })
+        return transaction
+    }
+
+    @Test fun ownerDeletion_removesEveryOccurrenceAndPreservesOtherOwners() = runBlocking<Unit> {
+        val tx = ownershipTransaction("organizer", listOf("departing", "other", "departing"))
+        LotteryRepository().removeUserOwnership("id", "departing", null)
+        verify(tx).update(doc, mapOf("ownerList" to listOf("other")))
+    }
+
+    @Test fun organizerDeletion_transfersOrganizerAndRemovesOldOwnerListEntry() = runBlocking<Unit> {
+        val tx = ownershipTransaction("departing", listOf("departing", "successor", "other"))
+        LotteryRepository().removeUserOwnership("id", "departing", "successor")
+        verify(tx).update(doc, mapOf("ownerId" to "successor", "ownerList" to listOf("successor", "other")))
+    }
+
+    @Test fun ownerDeletion_alreadyCleanOrDeletedLotteryDoesNotWrite() = runBlocking<Unit> {
+        val tx = ownershipTransaction("other", listOf("other"))
+        LotteryRepository().removeUserOwnership("id", "departing", null)
+        verify(tx, never()).update(eq(doc), anyMap<String, Any>())
+        val missing = ownershipTransaction("other", emptyList(), exists = false)
+        LotteryRepository().removeUserOwnership("id", "departing", null)
+        verify(missing, never()).update(eq(doc), anyMap<String, Any>())
+    }
 
     /**
      * Given a mapped document with a stale model ID, expects the returned object to use the snapshot ID.
@@ -104,8 +269,9 @@ class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
      */
     @Test fun listByOwnerMapsIdsAndSkipsNullObjects() = runBlocking<Unit> {
         val query = mock(Query::class.java)
-        val ownerId = "owner1"
-        doReturn(query).`when`(collection).whereEqualTo("ownerId", ownerId)
+        val ownerId = mock(DocumentReference::class.java)
+        doReturn("owner-1").`when`(ownerId).id
+        doReturn(query).`when`(collection).whereEqualTo("ownerId", "owner-1")
         val value = Lottery(id = "stale")
         doReturn(completed(snapshot(row(Lottery::class.java, null), row(Lottery::class.java, value, "canonical")))).`when`(query).get()
         val result = LotteryRepository().listByOwner(ownerId)
@@ -117,8 +283,9 @@ class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
      */
     @Test fun listByOwnerReturnsEmptyList() = runBlocking<Unit> {
         val query = mock(Query::class.java)
-        val ownerId = "owner1"
-        doReturn(query).`when`(collection).whereEqualTo("ownerId", ownerId)
+        val ownerId = mock(DocumentReference::class.java)
+        doReturn("owner-1").`when`(ownerId).id
+        doReturn(query).`when`(collection).whereEqualTo("ownerId", "owner-1")
         doReturn(completed(snapshot())).`when`(query).get()
         assertTrue(LotteryRepository().listByOwner(ownerId).isEmpty())
     }
@@ -127,8 +294,9 @@ class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
      */
     @Test fun listByOwnerPropagatesQueryFailure() = runBlocking<Unit> {
         val query = mock(Query::class.java)
-        val ownerId = "owner1"
-        doReturn(query).`when`(collection).whereEqualTo("ownerId", ownerId)
+        val ownerId = mock(DocumentReference::class.java)
+        doReturn("owner-1").`when`(ownerId).id
+        doReturn(query).`when`(collection).whereEqualTo("ownerId", "owner-1")
         val failure = IllegalStateException("query failed")
         doReturn(failed<QuerySnapshot>(failure)).`when`(query).get()
         try { LotteryRepository().listByOwner(ownerId); fail("Expected query failure") }
@@ -186,7 +354,7 @@ class LotteryRepositoryTest : FirestoreTestFixture("lotteries") {
     private fun lottery(capacity: Int?) {
         val now = Timestamp.now()
         doReturn(completed(row(Lottery::class.java, Lottery(
-            ownerId = "ownerId", campsiteID = listOf("site-1"), winnerCount = 1,
+            ownerId = "owner", campsiteID = listOf("site-1"), winnerCount = 1,
             registrationStart = Timestamp(now.seconds - 86_400, now.nanoseconds),
             registrationEnd = Timestamp(now.seconds + 86_400, now.nanoseconds),
             status = "Active", lotteryCap = (capacity ?: 0))))).`when`(doc).get()

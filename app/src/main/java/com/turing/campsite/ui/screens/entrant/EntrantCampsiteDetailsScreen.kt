@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-30.
+ * Scope: Preserve lottery operation feedback while integrating winner booking and waitlist actions.
+ */
 
 /*
  * AI Assistance Disclosure
@@ -185,6 +188,8 @@ fun EntrantCampsiteDetailsScreen(
                 selected = campsite,
                 selectedlot = currentLot,
                 entryResult = currentEntry?.result,
+                isLoading = lotteryViewModel.isLoading,
+                errorMessage = lotteryViewModel.errorMessage,
                 onLeaveClick = { currentLot?.let { lotteryViewModel.leave(it.id, currentEntrantId) } }
             )
         }
@@ -301,6 +306,8 @@ private fun EntrantLotterySection(
     selected: Campsite?,
     selectedlot: Lottery?,
     entryResult: EntryResult?,
+    isLoading: Boolean,
+    errorMessage: String?,
     onLeaveClick: () -> Unit
 ) {
     val lotteryIsOpen = selectedlot?.isRegistrationOpen() == true
@@ -386,9 +393,13 @@ private fun EntrantLotterySection(
                 color = SecondaryText
             )
 
+            errorMessage?.let { message ->
+                Text(text = message, color = MaterialTheme.colorScheme.error)
+            }
+
             Button(
                 onClick = onEnterLotteryClick,
-                enabled = canJoin || hasWon,
+                enabled = !isLoading && (canJoin || hasWon),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -398,7 +409,7 @@ private fun EntrantLotterySection(
                 )
             ) {
                 Text(
-                    text = buttonText,
+                    text = if (isLoading) "Please wait..." else buttonText,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -416,6 +427,7 @@ private fun EntrantLotterySection(
             if (entryResult == EntryResult.PENDING && lotteryIsOpen) {
                 OutlinedButton(
                     onClick = onLeaveClick,
+                    enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(9.dp)
                 ) {

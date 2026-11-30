@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-27.
+ * Scope: Support campsite selection and shared lottery ownership.
+ */
 package com.turing.campsite.ui.components
 
 import android.R
@@ -196,7 +199,12 @@ fun LotteryForm(
                         } else {
                             formData.selectedCampsiteIds + campsiteId
                         }
-                    val updatedOwnerList = (
+                    // The edit screen may only supply this owner's campsites;
+                    // keep co-owners of selected shared sites not in that list.
+                    val retainedUnknownOwners = if (updatedSelectedIds.any { id -> campsites.none { it.id == id } }) {
+                        initialData.ownersList
+                    } else emptyList()
+                    val updatedOwnerList = (retainedUnknownOwners +
                             campsites
                                 .filter { it.id in updatedSelectedIds }
                                 .map { it.ownerId }
@@ -367,7 +375,7 @@ private fun LotteryCampsiteSection(
 ) {
     LotterySectionCard(
         title = "Select Campsites",
-        description = "Choose one or more campsites you own."
+        description = "Choose the campsites you own."
     ) {
         campsites.forEach { campsite ->
             val isSelected = campsite.id in selectedIds
@@ -430,7 +438,7 @@ private fun LotteryCampsiteSection(
         }
 
         Text(
-            text = "${selectedIds.size} of ${campsites.size} campsites selected",
+            text = "${selectedIds.size} campsites selected",
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             color = PrimaryColor

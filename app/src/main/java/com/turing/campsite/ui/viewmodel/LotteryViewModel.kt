@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
+ * Scope: Load entrant membership for join/leave actions.
+ */
 package com.turing.campsite.ui.viewmodel
 
 import androidx.compose.runtime.getValue
@@ -57,27 +60,32 @@ class LotteryViewModel(
      */
     fun loadForOwner(ownerReference: DocumentReference) {
         launchCall {
-            ownerLot = repository.listByOwner(ownerReference.id)
+            ownerLot = repository.listByOwner(ownerReference)
         }
     }
 
-    fun selectWithCampID(campsiteId: String, entrantId: String = "") {
+    fun loadForOwner(ownerId: String) {
+        launchCall {
+            ownerLot = repository.listByOwner(ownerId)
+        }
+    }
+
+    /** Load the linked lottery and, for entrant screens, the user's waitlist membership. */
+    fun selectWithCampID(campsiteId: String, entrantId: String? = null) {
         selectedLottery = null
         entries = emptyList()
         hasJoined = false
-
         launchCall {
             val lottery = repository.findLot(campsiteId)
-            selectedLottery = lottery
-
             if (lottery == null) {
-                entries = emptyList()
-                hasJoined = false
                 errorMessage = "Lottery not found"
-            } else {
+                return@launchCall
+            }
+            if (entrantId != null) {
                 entries = repository.listEntries(lottery.id)
                 hasJoined = entries.any { it.entrantId == entrantId }
             }
+            selectedLottery = lottery
         }
     }
 
@@ -123,8 +131,16 @@ class LotteryViewModel(
             errorMessage = "Lottery needs a name"
             return
         }
-        if(lottery.campsiteID.isEmpty()){
+        if (lottery.campsiteID.isEmpty()) {
             errorMessage = "Must select at least 1 campsite"
+            return
+        }
+        if (lottery.campsiteID.any { it.isBlank() }) {
+            errorMessage = "Campsite IDs cannot be blank"
+            return
+        }
+        if (lottery.campsiteID.distinct().size != lottery.campsiteID.size) {
+            errorMessage = "Select each campsite only once"
             return
         }
         if (lottery.bookingStart == null || lottery.bookingEnd == null){

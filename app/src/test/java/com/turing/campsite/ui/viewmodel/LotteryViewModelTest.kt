@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-28.
+ * Scope: Existing leave test covers campsite-based membership loading and preserving other entrants.
+ */
 package com.turing.campsite.ui.viewmodel
 
 import com.google.firebase.firestore.DocumentReference
@@ -84,24 +87,32 @@ class LotteryViewModelTest {
     fun loadForOwner_ownerHasOne_fillsList() = runBlocking<Unit> {
         val owner = mock(DocumentReference::class.java)
         doReturn("owner1").`when`(owner).id
-        doReturn(listOf(lottery)).`when`(repository).listByOwner("owner1")
+        doReturn(listOf(lottery)).`when`(repository).listByOwner(owner)
 
         viewModel.loadForOwner(owner)
 
         assertEquals(listOf(lottery), viewModel.ownerLot)
-        verify(repository).listByOwner("owner1")
+        verify(repository).listByOwner(owner)
     }
 
     @Test
     fun loadForOwner_repositoryFails_setsErrorMessage() = runBlocking<Unit> {
         val owner = mock(DocumentReference::class.java)
         doReturn("owner1").`when`(owner).id
-        doThrow(IllegalStateException("no internet")).`when`(repository).listByOwner("owner1")
+        doThrow(IllegalStateException("no internet")).`when`(repository).listByOwner(owner)
 
         viewModel.loadForOwner(owner)
 
         assertEquals("no internet", viewModel.errorMessage)
         assertTrue(viewModel.ownerLot.isEmpty())
+    }
+
+    @Test
+    fun loadForOwner_byUid_fillsOwnerList() = runBlocking<Unit> {
+        doReturn(listOf(lottery)).`when`(repository).listByOwner("owner1")
+        viewModel.loadForOwner("owner1")
+        assertEquals(listOf(lottery), viewModel.ownerLot)
+        verify(repository).listByOwner("owner1")
     }
 
     @Test
@@ -193,14 +204,17 @@ class LotteryViewModelTest {
 
     @Test
     fun leave_entrantOnWaitlist_removedFromEntries() = runBlocking<Unit> {
-        doReturn(lottery).`when`(repository).getLottery("l1")
-        doReturn(listOf(entry)).`when`(repository).listEntries("l1")
-        viewModel.select("l1", "u1")
+        val otherEntry = entry.copy(id = "u2", entrantId = "u2")
+        doReturn(lottery).`when`(repository).findLot("campsite-1")
+        doReturn(listOf(entry, otherEntry)).`when`(repository).listEntries("l1")
+        viewModel.selectWithCampID("campsite-1", "u1")
+        assertTrue(viewModel.hasJoined)
 
         viewModel.leave("l1", "u1")
 
         verify(repository).leave("l1", "u1")
         assertFalse(viewModel.hasJoined)
-        assertTrue(viewModel.entries.isEmpty()) // u1 was the only entry
+        assertEquals(listOf(otherEntry), viewModel.entries)
+        assertNull(viewModel.errorMessage)
     }
 }

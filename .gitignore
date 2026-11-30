@@ -32,3 +32,8 @@ Thumbs.db
 # Cloud Functions
 functions/venv/
 __pycache__/
+
+# Keep Python verification scripts local; track the required Functions entry point
+*.py
+*.py[cod]
+!/functions/main.py

@@ -1,118 +1,175 @@
+// App-managed validation; rules retain basic ownership and deletion gates.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
-    function isAdmin() {
-      return signedIn()
-
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-
-        // keep uppercase to match User.kt
-        && 'ADMIN' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
+    function user(uid) { return get(/databases/$(database)/documents/users/$(uid)).data; }
+    function site(id) { return get(/databases/$(database)/documents/campsites/$(id)).data; }
+    function lottery(id) { return get(/databases/$(database)/documents/lotteries/$(id)).data; }
+    function removal(uid) { return get(/databases/$(database)/documents/deletedUsers/$(uid)).data; }
+    function unblocked(uid) { return !exists(/databases/$(database)/documents/deletedUsers/$(uid)); }
+    function active() { return signedIn() && unblocked(request.auth.uid); }
+    function self(uid) { return signedIn() && request.auth.uid == uid; }
+    function admin() { return active() && 'ADMIN' in user(request.auth.uid).roles; }
+    function userDeletion(uid) {
+      return signedIn() && removal(uid).status == 'DELETING'
+        && (self(uid) || (admin() && !removal(uid).wasAdmin));
     }
-    // A review and its rating contribution are written in the same transaction.
-    function reviewAggregateWritten(campsiteId, reviewId, delta) {
-      let before = get(/databases/$(database)/documents/campsites/$(campsiteId)).data;
-      let after = getAfter(/databases/$(database)/documents/campsites/$(campsiteId)).data;
-      return after.ratingReviewId == reviewId
-        && after.ratingCount == before.get('ratingCount', 0) + delta
-        && !('deletion' in before) && !('reviewCleanupUserId' in before);
+    function userCleanup(uid) { return userDeletion(uid) && removal(uid).planCaptured; }
+    function reader() { return active() || userDeletion(request.auth.uid); }
+    function owns(id) { return self(site(id).ownerId); }
+    function available(id) { return !('deletion' in site(id)) && unblocked(site(id).ownerId); }
+    function campsiteCleanup(id) {
+      return (admin() || owns(id)) && site(id).deletion.recipientsCaptured;
     }
-    function validReviewRatingUpdate(id) {
+    function userRelated(data) { return userCleanup(data.fromUserId) || userCleanup(data.toUserId); }
+    function participant(data) { return self(data.fromUserId) || self(data.toUserId) || admin(); }
+    function only(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+    function sites(data) { return data.campsiteID is string ? [data.campsiteID] : data.campsiteID; }
+    function gates(data) { return data.get('removingCampsiteIds', []); }
+    function lotteryAvailable(id) {
+      let data = lottery(id);
+      let ids = sites(data);
+      return unblocked(data.ownerId) && ids.size() > 0 && gates(data) == []
+        && (ids.size() > 1 || available(ids[0]));
+    }
+    function soleCleanup(data) {
+      let ids = sites(data);
+      return ids.size() == 1 && ids[0] in gates(data) && campsiteCleanup(ids[0]);
+    }
+    function emptyCleanup(data) { return sites(data).size() == 0 && userCleanup(data.ownerId); }
+    function planned(uid, field, id) { return userCleanup(uid) && id in removal(uid)[field]; }
+    function ownershipCleanup(id) {
+      let before = resource.data;
       let after = request.resource.data;
-      let reviewId = after.ratingReviewId;
-      let path = /databases/$(database)/documents/campsites/$(id)/reviews/$(reviewId);
-      let added = !exists(path) && existsAfter(path);
-      let review = added ? getAfter(path).data : get(path).data;
-      let delta = added ? 1 : -1;
-      let count = resource.data.get('ratingCount', 0) + delta;
-      let average = count == 0 ? 0 :
-        (resource.data.get('ratingAverage', 0) * resource.data.get('ratingCount', 0) + delta * review.rating) / count;
-      return signedIn() && !('deletion' in resource.data) && !('reviewCleanupUserId' in resource.data)
-        && after.diff(resource.data).affectedKeys().hasOnly(['ratingAverage', 'ratingCount', 'ratingReviewId'])
-        && review.rating >= 1 && review.rating <= 5
-        && ((added && review.entrantId == request.auth.uid) || (!added && !existsAfter(path) && isAdmin()))
-        && count >= 0 && after.ratingCount == count
-        && after.ratingAverage - average < 0.000001 && average - after.ratingAverage < 0.000001;
+      let removed = before.get('ownerList', []).removeAll(after.get('ownerList', []));
+      let uid = before.ownerId != after.ownerId ? before.ownerId : removed[0];
+      return only(['ownerId', 'ownerList']) && planned(uid, 'lotteryIds', id);
+    }
+    function entrantCleanup(field, id) {
+      let removed = resource.data.get(field, []).removeAll(request.resource.data.get(field, []));
+      return only([field]) && planned(removed[0].entrantId, 'lotteryIds', id);
+    }
+    function campsiteLotteryCleanup(id) {
+      let before = sites(resource.data);
+      let after = sites(request.resource.data);
+      let added = gates(request.resource.data).removeAll(gates(resource.data));
+      let removed = before.removeAll(after);
+      return (only(['removingCampsiteIds']) && added.size() == 1 && added[0] in before
+          && (admin() || owns(added[0])) && 'deletion' in site(added[0]))
+        || (only(['campsiteID', 'removingCampsiteIds', 'ownerId', 'ownerList']) && removed.size() == 1
+          && after.size() > 0 && after == before.removeAll(removed)
+          && removed[0] in gates(resource.data) && campsiteCleanup(removed[0])
+          && gates(request.resource.data) == gates(resource.data).removeAll(removed)
+          && request.resource.data.ownerList is list
+          && request.resource.data.ownerList.toSet().size() == request.resource.data.ownerList.size()
+          && request.resource.data.ownerList.toSet().hasOnly(resource.data.get('ownerList', []).concat([resource.data.ownerId]))
+          && (request.resource.data.ownerId == resource.data.ownerId
+            || request.resource.data.ownerId in resource.data.get('ownerList', []))
+          && (unblocked(request.resource.data.ownerId)
+            || (request.resource.data.ownerId == resource.data.ownerId
+              && planned(resource.data.ownerId, 'lotteryIds', id)))
+          && !(request.resource.data.ownerId in request.resource.data.ownerList));
+    }
+    function reservationSite(id) {
+      return get(/databases/$(database)/documents/reservations/$(id)).data.campsiteId;
+    }
+    function reviewCleanup(id) {
+      return (only(['reviewCleanupUserId', 'reviewCleanupReviewId'])
+          && planned(request.resource.data.reviewCleanupUserId, 'reviewCampsiteIds', id))
+        || (only(['ratingAverage', 'ratingCount', 'reviewCleanupUserId', 'reviewCleanupReviewId'])
+          && planned(resource.data.reviewCleanupUserId, 'reviewCampsiteIds', id));
+    }
+    match /deletedUsers/{uid} {
+      allow get: if signedIn();
+      allow list: if admin();
+      allow create: if active() && (self(uid) || (admin() && !('ADMIN' in user(uid).roles)))
+        && request.resource.data.status == 'DELETING'
+        && request.resource.data.wasAdmin == ('ADMIN' in user(uid).roles);
+      // The app captures the recovery plan and notification progress here.
+      allow update: if userDeletion(uid)
+        && request.resource.data.wasAdmin == resource.data.wasAdmin
+        && request.resource.data.status in ['DELETING', 'DELETED']
+        && (request.resource.data.status != 'DELETED'
+          || !existsAfter(/databases/$(database)/documents/users/$(uid)));
+      match /successors/{lotteryId} {
+        allow read: if signedIn();
+        allow write: if userCleanup(uid);
+      }
     }
     match /users/{uid} {
-      allow read: if signedIn();
-      allow create: if isSelf(uid);
-
-
-      allow update: if (request.resource.data.roles == resource.data.roles && isSelf(uid)) || isAdmin();
-
-      allow delete: if isSelf(uid) || isAdmin();
+      allow read: if reader();
+      allow create: if active() && self(uid);
+      allow update: if active() && unblocked(uid)
+        && (admin() || (self(uid) && request.resource.data.roles == resource.data.roles));
+      allow delete: if userCleanup(uid)
+        && getAfter(/databases/$(database)/documents/deletedUsers/$(uid)).data.status == 'DELETED';
     }
-
     match /campsites/{id} {
-      allow read: if signedIn();
-
-
-      allow create: if request.resource.data.ownerId == request.auth.uid && signedIn();
-
-      allow update: if validReviewRatingUpdate(id) || (signedIn()
-        && (resource.data.ownerId == request.auth.uid || isAdmin()));
-      allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow read: if reader();
+      allow create: if active() && self(request.resource.data.ownerId) && !('deletion' in request.resource.data);
+      allow update: if ((admin() || owns(id)) && request.resource.data.ownerId == resource.data.ownerId
+          && (!('deletion' in resource.data) || 'deletion' in request.resource.data)
+          && (active() || (userDeletion(request.auth.uid) && only(['deletion']))))
+        || (active() && available(id) && !('reviewCleanupUserId' in resource.data)
+          && only(['ratingAverage', 'ratingCount', 'ratingReviewId']))
+        || reviewCleanup(id);
+      allow delete: if campsiteCleanup(id)
+        && resource.data.deletion.notifiedRecipientIds.hasAll(resource.data.deletion.recipientIds);
       match /reviews/{reviewId} {
-        allow read: if signedIn();
-        allow create: if signedIn() && request.resource.data.entrantId == request.auth.uid
-          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
-          && reviewAggregateWritten(id, reviewId, 1);
-        // Keep main's atomic campsite-and-reviews deletion working as well.
-        allow delete: if isAdmin() && (reviewAggregateWritten(id, reviewId, -1)
-          || !existsAfter(/databases/$(database)/documents/campsites/$(id)));
+        allow read: if reader();
+        allow create: if active() && self(request.resource.data.entrantId) && available(id)
+          && !('reviewCleanupUserId' in site(id));
+        allow delete: if (admin() && available(id)) || campsiteCleanup(id) || userCleanup(resource.data.entrantId);
       }
     }
-
     match /lotteries/{id} {
-      allow read: if signedIn();
-
-
-      allow create: if request.resource.data.ownerId == request.auth.uid && signedIn();
-
-      allow update, delete: if signedIn()
-        && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow read: if reader();
+      allow create: if active() && self(request.resource.data.ownerId)
+        && gates(request.resource.data) == [];
+      allow update: if reader() && (request.resource.data == resource.data
+        || (active() && (self(resource.data.ownerId) || admin()) && unblocked(resource.data.ownerId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && gates(resource.data) == [] && gates(request.resource.data) == [])
+        || campsiteLotteryCleanup(id) || ownershipCleanup(id)
+        || entrantCleanup('waitlist', id) || entrantCleanup('lotteryList', id));
+      allow delete: if soleCleanup(resource.data) || emptyCleanup(resource.data);
       match /entries/{entrantId} {
-        allow read: if signedIn();
-        allow create, delete: if isSelf(entrantId);
+        allow read: if reader();
+        allow create: if active() && self(entrantId) && self(request.resource.data.entrantId) && lotteryAvailable(id);
+        allow delete: if (active() && self(entrantId) && lotteryAvailable(id)) || userCleanup(entrantId)
+          || soleCleanup(lottery(id)) || emptyCleanup(lottery(id));
       }
     }
-
     match /reservations/{id} {
-      allow read, create: if signedIn();
-      allow update: if signedIn()
-        && (resource.data.entrantId == request.auth.uid
-            || resource.data.ownerId == request.auth.uid
-            || isAdmin())
-        && (resource.data.status == request.resource.data.status
-            || request.resource.data.status != 'REJECTED'
-            || (resource.data.status == 'ACTIVE'
-                && (resource.data.ownerId == request.auth.uid || isAdmin())
-                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
+      allow read: if reader();
+      allow create: if active() && self(request.resource.data.entrantId)
+        && available(request.resource.data.campsiteId) && lotteryAvailable(request.resource.data.lotteryId)
+        && request.resource.data.campsiteId in sites(lottery(request.resource.data.lotteryId))
+        && request.resource.data.ownerId == site(request.resource.data.campsiteId).ownerId;
+      allow update: if active() && unblocked(resource.data.entrantId) && unblocked(resource.data.ownerId)
+        && (self(resource.data.entrantId) || self(resource.data.ownerId) || admin())
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['campsiteId', 'lotteryId', 'entrantId', 'ownerId'])
+        && (request.resource.data.status != 'REJECTED' || request.resource.data.status == resource.data.status
+          || (resource.data.status == 'ACTIVE' && (self(resource.data.ownerId) || admin()) && only(['status'])))
+        && available(resource.data.campsiteId) && lotteryAvailable(resource.data.lotteryId);
+      allow delete: if campsiteCleanup(resource.data.campsiteId) || userCleanup(resource.data.entrantId) || userCleanup(resource.data.ownerId);
     }
-
     match /notifications/{id} {
-      allow read: if (signedIn() && (resource.data.toUserId == request.auth.uid
-          || resource.data.fromUserId == request.auth.uid)) || isAdmin();
-
-
-      // fromUserId "" is a system notice the app sends to the signed-in user
-      allow create: if signedIn() && (request.resource.data.fromUserId == request.auth.uid
-          || (request.resource.data.fromUserId == '' && request.resource.data.toUserId == request.auth.uid));
-
-      allow update: if signedIn() && resource.data.toUserId == request.auth.uid;
+      allow read: if reader() && (participant(resource.data) || userRelated(resource.data));
+      allow create: if unblocked(request.resource.data.toUserId)
+        && (active() || campsiteCleanup(request.resource.data.campsiteDeletionId)
+          || userCleanup(request.resource.data.userDeletionId));
+      allow update: if active() && self(resource.data.toUserId);
+      allow delete: if userRelated(resource.data);
     }
-
     match /messages/{id} {
-      allow read: if signedIn()
-        && (resource.data.fromUserId == request.auth.uid
-            || resource.data.toUserId == request.auth.uid
-            || isAdmin());
-
-
-      allow create: if request.resource.data.fromUserId == request.auth.uid && signedIn();
+      allow read: if reader() && (participant(resource.data) || userRelated(resource.data)
+        || campsiteCleanup(reservationSite(resource.data.reservationId)));
+      allow create: if active() && self(request.resource.data.fromUserId) && unblocked(request.resource.data.toUserId)
+        && available(reservationSite(request.resource.data.reservationId))
+        && lotteryAvailable(get(/databases/$(database)/documents/reservations/$(request.resource.data.reservationId)).data.lotteryId);
+      allow delete: if campsiteCleanup(reservationSite(resource.data.reservationId)) || userRelated(resource.data);
     }
   }
 }
