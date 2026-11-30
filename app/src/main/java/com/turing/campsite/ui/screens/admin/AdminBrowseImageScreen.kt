@@ -2,6 +2,7 @@
 package com.turing.campsite.ui.screens.admin
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,10 +19,12 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Terrain
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,26 +32,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.ui.components.FilterChip
+import com.turing.campsite.ui.components.rememberImage
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
 private val SecondaryText = Color(0xFF7A8079)
 private val DeleteColor = Color(0xFF994E43)
+private val ThumbnailBackground = Color(0xFF82967A)
 
 /**
  * Image categories available in the admin browser.
  */
-private enum class ImageType {
+enum class ImageType {
     CAMPSITE,
     PROFILE
 }
@@ -63,73 +70,37 @@ private enum class ImageFilter(val label: String) {
 }
 
 /**
- * Temporary image information for displaying the image grid.
- */
-private data class ImagePreview(
-    val id: String,
-    val uploader: String,
-    val type: ImageType,
-    val imageColor: Color,
-    val height: Dp
-)
-
-/**
- * Temporary sample images.
- */
-private val sampleImages = listOf(
-    ImagePreview(
-        id = "image-1",
-        uploader = "Priya Shah",
-        type = ImageType.CAMPSITE,
-        imageColor = Color(0xFF66816A),
-        height = 155.dp
-    ),
-    ImagePreview(
-        id = "image-2",
-        uploader = "Maya Bennett",
-        type = ImageType.PROFILE,
-        imageColor = Color(0xFF9EAC91),
-        height = 205.dp
-    ),
-    ImagePreview(
-        id = "image-3",
-        uploader = "Will Smith",
-        type = ImageType.CAMPSITE,
-        imageColor = Color(0xFFB5A17A),
-        height = 175.dp
-    ),
-    ImagePreview(
-        id = "image-4",
-        uploader = "Sophie Chen",
-        type = ImageType.PROFILE,
-        imageColor = Color(0xFF82998A),
-        height = 165.dp
-    ),
-    ImagePreview(
-        id = "image-5",
-        uploader = "Pinewood Retreat",
-        type = ImageType.CAMPSITE,
-        imageColor = Color(0xFF789276),
-        height = 180.dp
-    ),
-    ImagePreview(
-        id = "image-6",
-        uploader = "Harry Potter",
-        type = ImageType.PROFILE,
-        imageColor = Color(0xFF9EA99B),
-        height = 190.dp
-    )
-)
-
-/**
- * Admin image browser.
+ * One uploaded photo shown to the admin.
  *
- * Displays a filtered image grid with local selection state.
- * Image loading and deletion will be implemented later.
+ * @property id the campsite id or the user uid the photo belongs to
+ * @property type whether it is a campsite photo or a profile photo
+ * @property uploader the campsite name or the user's name
+ * @property image the photo as a Base64 JPEG
+ */
+data class UploadedImage(
+    val id: String,
+    val type: ImageType,
+    val uploader: String,
+    val image: String
+) {
+    /** Unique in the grid, since a campsite and a user could share an id. */
+    val key: String get() = "$type/$id"
+}
+
+/**
+ * Admin image browser (US 03.06.01).
+ *
+ * Shows every uploaded campsite and profile photo. Tap photos to select them,
+ * then remove them (US 03.03.01).
+ *
+ * @param images the uploaded photos
+ * @param onRemoveClick called with the selected photos after the admin confirms
  */
 @Composable
 fun AdminBrowseImageScreen(
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    images: List<UploadedImage> = emptyList(),
+    onRemoveClick: (List<UploadedImage>) -> Unit = {}
 ) {
     var selectedFilter by remember {
         mutableStateOf(ImageFilter.ALL)
@@ -139,7 +110,11 @@ fun AdminBrowseImageScreen(
         mutableStateOf(setOf<String>())
     }
 
-    val visibleImages = sampleImages.filter { image ->
+    var confirmingRemove by remember {
+        mutableStateOf(false)
+    }
+
+    val visibleImages = images.filter { image ->
         when (selectedFilter) {
             ImageFilter.ALL -> true
             ImageFilter.CAMPSITES -> image.type == ImageType.CAMPSITE
@@ -179,6 +154,7 @@ fun AdminBrowseImageScreen(
                 Text(
                     text = "Browse Images",
                     fontSize = 24.sp,
+                    fontFamily = Fraunces,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryColor
                 )
@@ -256,6 +232,14 @@ fun AdminBrowseImageScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            if (visibleImages.isEmpty()) {
+                Text(
+                    text = "No uploaded images",
+                    fontSize = 12.sp,
+                    color = SecondaryText
+                )
+            }
+
             // Scrollable image grid
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2),
@@ -272,17 +256,17 @@ fun AdminBrowseImageScreen(
             ) {
                 items(
                     items = visibleImages,
-                    key = { it.id }
+                    key = { it.key }
                 ) { image ->
                     ImagePreviewCard(
                         image = image,
-                        selected = image.id in selectedImageIds,
+                        selected = image.key in selectedImageIds,
                         onClick = {
                             selectedImageIds =
-                                if (image.id in selectedImageIds) {
-                                    selectedImageIds - image.id
+                                if (image.key in selectedImageIds) {
+                                    selectedImageIds - image.key
                                 } else {
-                                    selectedImageIds + image.id
+                                    selectedImageIds + image.key
                                 }
                         }
                     )
@@ -294,12 +278,37 @@ fun AdminBrowseImageScreen(
         if (selectedImageIds.isNotEmpty()) {
             ImageSelectionPanel(
                 selectedCount = selectedImageIds.size,
+                onDeleteClick = { confirmingRemove = true },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(
                         horizontal = 20.dp,
                         vertical = 16.dp
                     )
+            )
+        }
+
+        if (confirmingRemove) {
+            AlertDialog(
+                onDismissRequest = { confirmingRemove = false },
+                title = { Text("Remove ${selectedImageIds.size} images?") },
+                text = { Text("They will be taken off the campsites and profiles. This can't be undone.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onRemoveClick(images.filter { it.key in selectedImageIds })
+                            selectedImageIds = emptySet()
+                            confirmingRemove = false
+                        }
+                    ) {
+                        Text("Remove", color = DeleteColor)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmingRemove = false }) {
+                        Text("Cancel", color = PrimaryColor)
+                    }
+                }
             )
         }
     }
@@ -312,41 +321,35 @@ fun AdminBrowseImageScreen(
  */
 @Composable
 private fun ImagePreviewCard(
-    image: ImagePreview,
+    image: UploadedImage,
     selected: Boolean,
     onClick: () -> Unit
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
+        val bitmap = rememberImage(image.image)
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(image.height)
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            image.imageColor,
-                            image.imageColor.copy(alpha = 0.75f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(8.dp)
-                )
-                .clickable(onClick = onClick)
+                .height(if (image.type == ImageType.CAMPSITE) 140.dp else 170.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(ThumbnailBackground)
+                .clickable(onClickLabel = if (selected) "Unselect" else "Select", onClick = onClick)
         ) {
-            // Temporary image placeholder
-            Icon(
-                imageVector = if (image.type == ImageType.CAMPSITE) {
-                    Icons.Outlined.Terrain
-                } else {
-                    Icons.Outlined.PersonOutline
-                },
-                contentDescription = null,
-                modifier = Modifier
-                    .size(42.dp)
-                    .align(Alignment.Center),
-                tint = Color.White.copy(alpha = 0.8f)
-            )
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = if (image.type == ImageType.CAMPSITE) {
+                        "Campsite photo of ${image.uploader}"
+                    } else {
+                        "Profile photo of ${image.uploader}"
+                    },
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             // Image type indicator
             Box(
@@ -404,12 +407,14 @@ private fun ImagePreviewCard(
             text = image.uploader,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = PrimaryColor
+            color = PrimaryColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
 
         Text(
             text = if (image.type == ImageType.CAMPSITE) {
-                "Campsite photos"
+                "Campsite photo"
             } else {
                 "Profile photo"
             },
@@ -421,13 +426,11 @@ private fun ImagePreviewCard(
 
 /**
  * Displays selection information and the delete action.
- *
- * Deletion is a visual placeholder until backend
- * functionality is implemented.
  */
 @Composable
 private fun ImageSelectionPanel(
     selectedCount: Int,
+    onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -456,8 +459,8 @@ private fun ImageSelectionPanel(
                 )
             }
 
-            // Delete action (visual placeholder)
             Surface(
+                onClick = onDeleteClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(46.dp),

@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
+ * Scope: Role-aware view switching using the signed-in profile and shared navigation guards.
+ */
 
 package com.turing.campsite.ui.screens.admin
 
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -62,8 +66,8 @@ private val LogoutColor = Color(0xFFA54E44)
 @Composable
 fun AdminProfileScreen(
     onBackClick: () -> Unit,
-    onSwitchToOwnerClick: () -> Unit,
-    onSwitchToEntrantClick: () -> Unit
+    onSwitchToOwnerClick: (() -> Unit)?,
+    onSwitchToEntrantClick: (() -> Unit)?
 ) {
     Column(
         modifier = Modifier
@@ -94,6 +98,7 @@ fun AdminProfileScreen(
             Text(
                 text = "Admin Profile/Settings",
                 fontSize = 20.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -176,19 +181,22 @@ fun AdminProfileScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        AdminSwitchViewRow(
-            label = "Switch to Campsite Owner",
-            icon = Icons.Outlined.Terrain,
-            onClick = onSwitchToOwnerClick
-        )
+        if (onSwitchToOwnerClick != null) {
+            AdminSwitchViewRow(
+                label = "Switch to Campsite Owner",
+                icon = Icons.Outlined.Terrain,
+                onClick = onSwitchToOwnerClick
+            )
+        }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        AdminSwitchViewRow(
-            label = "Switch to Entrant",
-            icon = Icons.Outlined.PersonOutline,
-            onClick = onSwitchToEntrantClick
-        )
+        if (onSwitchToEntrantClick != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            AdminSwitchViewRow(
+                label = "Switch to Entrant",
+                icon = Icons.Outlined.PersonOutline,
+                onClick = onSwitchToEntrantClick
+            )
+        }
 
         Spacer(modifier = Modifier.height(20.dp))
 

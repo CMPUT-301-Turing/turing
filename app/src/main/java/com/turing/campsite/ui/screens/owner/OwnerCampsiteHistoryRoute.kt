@@ -8,22 +8,22 @@ import com.google.firebase.auth.FirebaseAuth
 import com.turing.campsite.data.model.ReservationStatus
 import com.turing.campsite.data.model.reservationDayStart
 import com.turing.campsite.data.model.statusForOwnerHistory
-import com.turing.campsite.ui.screens.shared.section6Uid
+import com.turing.campsite.data.auth.LocalCurrentUid
 import com.turing.campsite.ui.viewmodel.ReservationViewModel
+import com.turing.campsite.ui.viewmodel.UserViewModel
 
 /**
  * Connects the history screen to the authenticated owner's reservation query.
- * When no campsite is selected, records from deleted campsites can still appear in history.
- *
- * @param campsiteId optional campsite filter; null shows all records for this owner
+ * @param campsiteId the campsite selected on the owner details screen
  */
 @Composable
 fun OwnerCampsiteHistoryRoute(
     onBackClick: () -> Unit,
     onMessageClick: (String) -> Unit,
-    campsiteId: String? = null
+    campsiteId: String,
+    campsiteName: String?
 ) {
-    val uid = section6Uid()
+    val uid = LocalCurrentUid.current.takeIf { it.isNotBlank() }
     if (uid == null) {
         OwnerCampsiteHistoryScreen(
             onBackClick = onBackClick,
@@ -37,10 +37,14 @@ fun OwnerCampsiteHistoryRoute(
 
     key(uid) {
         val reservationsViewModel: ReservationViewModel = viewModel(key = "owner-reservations:$uid")
-        LaunchedEffect(uid) { reservationsViewModel.loadForOwner(uid) }
+        LaunchedEffect(uid) { reservationsViewModel.loadOwnerHistory(uid) }
+
+        val users: UserViewModel = viewModel(key = "owner-reservation-names:$uid")
+        LaunchedEffect(uid) { users.loadAll() }
+        val entrantNames = users.users.associate { it.id to it.name }
 
         val ownedReservations = reservationsViewModel.reservations.ownedBy(uid)
-            .filter { campsiteId == null || it.campsiteId == campsiteId }
+            .filter { it.campsiteId == campsiteId }
         OwnerCampsiteHistoryScreen(
             onBackClick = onBackClick,
             onMessageClick = onMessageClick,
@@ -57,6 +61,8 @@ fun OwnerCampsiteHistoryRoute(
                 }
             },
             reservations = ownedReservations,
+            campsiteName = campsiteName,
+            entrantNames = entrantNames,
             isLoading = reservationsViewModel.isLoading,
             statusMessage = reservationsViewModel.errorMessage?.let {
                 "Couldn’t load or update reservations. Reopen this screen to retry."

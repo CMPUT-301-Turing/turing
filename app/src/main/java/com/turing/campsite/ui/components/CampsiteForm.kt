@@ -1,5 +1,11 @@
 package com.turing.campsite.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,21 +22,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -38,13 +44,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
-
+import com.turing.campsite.data.repository.ImageStorage
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
+import androidx.compose.ui.window.Dialog
+import androidx.compose.material.icons.filled.Check
+import com.turing.campsite.ui.theme.Fraunces
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
 private val FieldBackground = Color(0xFFF4F2EB)
 private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
+private val ErrorColor = Color(0xFFB45345)
 
 /**
  * Determines the heading and actions shown by the form.
@@ -71,7 +87,7 @@ data class CampsiteFormData(
     val cancellationPolicy: String = "",
     val confirmationRequired: Boolean = true,
     val isActive: Boolean = true,
-    val hasPromoImage: Boolean = false
+    val image: String = ""
 )
 
 /**
@@ -93,6 +109,16 @@ fun CampsiteForm(
     }
 
     val isEditing = mode == CampsiteFormMode.EDIT
+    val scope = rememberCoroutineScope()
+    var validationAttempted by remember(initialData) { mutableStateOf(false) }
+    val validationError = if (isEditing) {
+        when {
+            formData.name.isBlank() -> "Campsite needs a name"
+            (formData.maximumOccupancy.toIntOrNull() ?: 0) <= 0 ->
+                "Maximum occupancy must be a positive whole number"
+            else -> null
+        }
+    } else null
 
     val title = if (isEditing) {
         "Edit Campsite"
@@ -142,6 +168,7 @@ fun CampsiteForm(
             Text(
                 text = title,
                 fontSize = 22.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -165,7 +192,13 @@ fun CampsiteForm(
             )
 
             CampsiteImageSection(
-                hasImage = formData.hasPromoImage
+                image = formData.image,
+                onImageChange = {
+                    // A photo picked earlier in this form and never saved isn't needed any more
+                    val unsaved = formData.image
+                    if (unsaved != initialData.image) scope.launch { ImageStorage.delete(unsaved) }
+                    formData = formData.copy(image = it)
+                }
             )
 
             CampsiteBasicInfoSection(
@@ -196,6 +229,14 @@ fun CampsiteForm(
 
         // Fixed bottom action buttons
         HorizontalDivider(color = CardBorder)
+        if (validationAttempted && validationError != null) {
+            Text(
+                text = validationError,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                fontSize = 12.sp
+            )
+        }
 
         Row(
             modifier = Modifier
@@ -224,7 +265,10 @@ fun CampsiteForm(
 
             Button(
                 onClick = {
-                    onPrimaryAction(formData)
+                    validationAttempted = true
+                    if (validationError == null) {
+                        onPrimaryAction(formData)
+                    }
                 },
                 modifier = Modifier
                     .weight(1f)
@@ -286,18 +330,48 @@ private fun CampsiteFormSection(
 /**
  * Image area.
  *
- * Image upload and preview will be connected later.
- * For now, the edit screen shows a visual placeholder.
+ * Tapping the empty box or Change Image opens the photo picker. The photo is
+ * shrunk and uploaded right away, and its link is kept in the form until the
+ * campsite is saved.
+ *
+ * @param image the photo's Storage link, or empty for no photo
+ * @param onImageChange called with a new photo, or empty to remove it
  */
 @Composable
 private fun CampsiteImageSection(
-    hasImage: Boolean
+    image: String,
+    onImageChange: (String) -> Unit
 ) {
-    if (!hasImage) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var photoError by remember { mutableStateOf<String?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val picked = withContext(Dispatchers.IO) { encodeCampsiteImage(context, uri) }
+                if (picked == null) {
+                    photoError = "Could not use that photo, try another one."
+                } else {
+                    photoError = null
+                    onImageChange(picked)
+                }
+            }
+        }
+    }
+    val pickPhoto = {
+        photoPicker.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+
+    if (image.isBlank()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(130.dp)
+                .clickable(onClickLabel = "Upload campsite image", onClick = pickPhoto)
                 .drawBehind {
                     drawRoundRect(
                         color = CardBorder,
@@ -334,7 +408,7 @@ private fun CampsiteImageSection(
                 )
 
                 Text(
-                    text = "JPG or PNG · Up to 10 MB",
+                    text = "JPG or PNG",
                     fontSize = 11.sp,
                     color = SecondaryText
                 )
@@ -345,44 +419,60 @@ private fun CampsiteImageSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(160.dp)
-                .background(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF789578),
-                            Color(0xFF41664D)
-                        )
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                )
         ) {
-            // Placeholder until actual campsite images are loaded
-            Icon(
-                imageVector = Icons.Outlined.Terrain,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(48.dp)
-                    .align(Alignment.Center),
-                tint = Color.White
+            CampsitePhoto(
+                image = image,
+                modifier = Modifier.fillMaxSize(),
+                iconSize = 48.dp
             )
 
-            Surface(
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(12.dp),
-                shape = RoundedCornerShape(7.dp),
-                color = CardBackground
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Change Image",
-                    modifier = Modifier.padding(
-                        horizontal = 12.dp,
-                        vertical = 8.dp
-                    ),
-                    fontSize = 11.sp,
-                    color = PrimaryColor
-                )
+                Surface(
+                    onClick = { onImageChange("") },
+                    shape = RoundedCornerShape(7.dp),
+                    color = CardBackground
+                ) {
+                    Text(
+                        text = "Remove Image",
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 8.dp
+                        ),
+                        fontSize = 11.sp,
+                        color = ErrorColor
+                    )
+                }
+
+                Surface(
+                    onClick = pickPhoto,
+                    shape = RoundedCornerShape(7.dp),
+                    color = CardBackground
+                ) {
+                    Text(
+                        text = "Change Image",
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 8.dp
+                        ),
+                        fontSize = 11.sp,
+                        color = PrimaryColor
+                    )
+                }
             }
         }
+    }
+
+    photoError?.let {
+        Text(
+            text = it,
+            fontSize = 11.sp,
+            color = ErrorColor
+        )
     }
 }
 
@@ -430,29 +520,23 @@ private fun CampsiteBasicInfoSection(
 }
 
 /**
- * Location, map placeholder, and editable tags.
+ * Location, map and editable tags.
  */
 @Composable
 private fun CampsiteLocationSection(
     data: CampsiteFormData,
     onDataChange: (CampsiteFormData) -> Unit
 ) {
-    var tagInput by remember {
-        mutableStateOf("")
-    }
+    var tagInput by remember { mutableStateOf("") }
+
+    // 👇 Add state for the map dialog
+    var showMapPicker by remember { mutableStateOf(false) }
 
     fun addTag() {
         val newTag = tagInput.trim()
-
-        if (
-            newTag.isNotEmpty() &&
-            data.tags.none { it.equals(newTag, ignoreCase = true) }
-        ) {
-            onDataChange(
-                data.copy(tags = data.tags + newTag)
-            )
+        if (newTag.isNotEmpty() && data.tags.none { it.equals(newTag, ignoreCase = true) }) {
+            onDataChange(data.copy(tags = data.tags + newTag))
         }
-
         tagInput = ""
     }
 
@@ -466,9 +550,7 @@ private fun CampsiteLocationSection(
             }
         )
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = "Map Location",
                 fontSize = 11.sp,
@@ -494,17 +576,17 @@ private fun CampsiteLocationSection(
                         tint = PrimaryColor
                     )
 
+                    // Display the saved "Lat, Lng" string
                     Text(
-                        text = data.mapLocation.ifBlank {
-                            "No pin set"
-                        },
+                        text = data.mapLocation.ifBlank { "No pin set" },
                         modifier = Modifier.weight(1f),
                         fontSize = 11.sp,
                         color = SecondaryText
                     )
 
-                    // Map selection placeholder
+                    // 👇 Make the Surface clickable
                     Surface(
+                        onClick = { showMapPicker = true },
                         shape = RoundedCornerShape(6.dp),
                         color = ChipBackground
                     ) {
@@ -522,6 +604,7 @@ private fun CampsiteLocationSection(
             }
         }
 
+        // ... (Keep your existing Tags code here) ...
         CampsiteTextField(
             label = "Tags",
             value = tagInput,
@@ -590,9 +673,22 @@ private fun CampsiteLocationSection(
             fontSize = 10.sp,
             color = SecondaryText
         )
+
+        // 👇 Show the Dialog when state is true
+        if (showMapPicker) {
+            MapPickerDialog(
+                initialLocation = data.mapLocation,
+                onDismiss = { showMapPicker = false },
+                onLocationSelected = { lat, lng ->
+                    // Save as a single "Lat, Lng" string
+                    val locString = "$lat, $lng"
+                    onDataChange(data.copy(mapLocation = locString))
+                    showMapPicker = false
+                }
+            )
+        }
     }
 }
-
 /**
  * Campsite rules, cancellation policy, and confirmation setting.
  */
@@ -803,5 +899,89 @@ private fun CampsiteTextField(
                 unfocusedContainerColor = FieldBackground
             )
         )
+    }
+}
+@Composable
+fun MapPickerDialog(
+    initialLocation: String?,
+    onDismiss: () -> Unit,
+    onLocationSelected: (Double, Double) -> Unit
+) {
+    // Default to London if no location is set
+    val defaultLatLng = LatLng(51.5074, -0.1278)
+
+    // Try to parse the existing "lat, lng" string if it exists
+    val parsedLatLng = remember(initialLocation) {
+        try {
+            if (!initialLocation.isNullOrBlank()) {
+                val parts = initialLocation.split(",")
+                if (parts.size == 2) {
+                    LatLng(parts[0].trim().toDouble(), parts[1].trim().toDouble())
+                } else null
+            } else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    var selectedLatLng by remember { mutableStateOf(parsedLatLng) }
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(parsedLatLng ?: defaultLatLng, 12f)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(500.dp), // Make it large enough to pick easily
+            shape = RoundedCornerShape(12.dp),
+            color = CardBackground
+        ) {
+            Column {
+                // Header
+                Text(
+                    text = "Tap map to select location",
+                    modifier = Modifier.padding(16.dp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = PrimaryColor
+                )
+
+                // Google Map
+                GoogleMap(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    cameraPositionState = cameraPositionState,
+                    onMapClick = { latLng ->
+                        selectedLatLng = latLng
+                    }
+                ) {
+                    // Drop a pin where the user tapped
+                    selectedLatLng?.let { location ->
+                        Marker(state = MarkerState(position = location))
+                    }
+                }
+
+                // Actions
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel", color = SecondaryText)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        enabled = selectedLatLng != null,
+                        onClick = {
+                            selectedLatLng?.let {
+                                onLocationSelected(it.latitude, it.longitude)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                    ) {
+                        Text("Confirm")
+                    }
+                }
+            }
+        }
     }
 }

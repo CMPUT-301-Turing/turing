@@ -41,8 +41,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.data.auth.LocalCurrentUid
 import com.turing.campsite.ui.components.CampsiteCard
 import com.turing.campsite.data.model.Campsite // real model
+import com.turing.campsite.ui.viewmodel.CampsiteViewModel
+import kotlinx.serialization.descriptors.PrimitiveKind
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -50,6 +54,38 @@ private val CardBorder = Color(0xFFDFE2D8)
 private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
 
+
+/**
+ * Campsite owner's home screen, loaded from Firestore.
+ *
+ * Loads the signed-in owner's campsites, then shows them with the
+ * stateless overload below. Navigation is handled through callbacks.
+ */
+@Composable
+fun OwnerHomeScreen(
+    onNotificationsClick: () -> Unit,
+    onProfileClick: () -> Unit,
+    onRegisterCampsiteClick: (String?) -> Unit,
+    onCreateLotteryClick: () -> Unit,
+    onActiveLotteryClick: () -> Unit,
+    //onOpenLotteryClick: () -> Unit,
+    campsiteViewModel: CampsiteViewModel,
+    onCampsiteClick: (String) -> Unit
+) {
+    val currentOwnerId = LocalCurrentUid.current
+
+
+    OwnerHomeScreen(
+        campsites = campsiteViewModel.ownerCampsites,
+        onNotificationsClick = onNotificationsClick,
+        onProfileClick = onProfileClick,
+        onRegisterCampsiteClick = { onRegisterCampsiteClick(currentOwnerId) },
+        onCreateLotteryClick = onCreateLotteryClick,
+        onActiveLotteryClick = onActiveLotteryClick,
+        //onOpenLotteryClick = onOpenLotteryClick,
+        onCampsiteClick = onCampsiteClick
+    )
+}
 
 /**
  * Campsite owner's home screen.
@@ -65,9 +101,9 @@ fun OwnerHomeScreen(
     onProfileClick: () -> Unit,
     onRegisterCampsiteClick: () -> Unit,
     onCreateLotteryClick: () -> Unit,
-    onCampsiteClick: (String) -> Unit,
-    canManageCampsites: Boolean = true,
-    campsiteStatus: String? = null
+    onActiveLotteryClick: () -> Unit,
+    //onOpenLotteryClick: () -> Unit,
+    onCampsiteClick: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -84,6 +120,7 @@ fun OwnerHomeScreen(
                 text = "Campsite Owner Home",
                 modifier = Modifier.weight(1f),
                 fontSize = 20.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -118,8 +155,7 @@ fun OwnerHomeScreen(
         // Register new campsite
         Button(
             onClick =
-                onRegisterCampsiteClick,
-            enabled = canManageCampsites,
+                onRegisterCampsiteClick ,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
@@ -143,7 +179,6 @@ fun OwnerHomeScreen(
         // Create lottery
         Surface(
             onClick = onCreateLotteryClick,
-            enabled = canManageCampsites,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
             color = CardBackground,
@@ -198,6 +233,126 @@ fun OwnerHomeScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Existing lotteries
+        Surface(
+            onClick = onActiveLotteryClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            color = CardBackground,
+            border = BorderStroke(1.dp, CardBorder)
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(
+                            ChipBackground,
+                            RoundedCornerShape(9.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ConfirmationNumber,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = PrimaryColor
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "My Active lotteries",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PrimaryColor
+                    )
+
+                    Text(
+                        text = "View your active lotteries",
+                        fontSize = 12.sp,
+                        color = SecondaryText
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = PrimaryColor
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+/**
+        // MultiOwner lotteries
+        Surface(
+            onClick = onOpenLotteryClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            color = CardBackground,
+            border = BorderStroke(1.dp, CardBorder)
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(
+                            ChipBackground,
+                            RoundedCornerShape(9.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ConfirmationNumber,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = PrimaryColor
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Open Lotteries",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PrimaryColor
+                    )
+
+                    Text(
+                        text = "Join a multi-owner lottery",
+                        fontSize = 12.sp,
+                        color = SecondaryText
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = PrimaryColor
+                )
+            }
+        }
+**/
+
+
         Spacer(modifier = Modifier.height(24.dp))
 
         // Owner campsite list header
@@ -221,10 +376,6 @@ fun OwnerHomeScreen(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-
-        if (campsiteStatus != null) {
-            Text(campsiteStatus, fontSize = 13.sp, color = SecondaryText)
-        }
 
         // Scrollable campsite list
         LazyColumn(

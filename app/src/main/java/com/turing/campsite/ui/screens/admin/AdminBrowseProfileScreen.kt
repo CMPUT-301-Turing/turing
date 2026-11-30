@@ -1,3 +1,15 @@
+/*
+ * AI Assistance Disclosure
+ *
+ * Company: OpenAI
+ * Tool: ChatGPT (GPT-6)
+ *
+ * Subjects:
+ * 2026-11-25: Admin profile browsing, search, and UI states (US 03.05.01).
+ *
+ * Scope: AI-assisted implementation, debugging, and code review.
+ */
+
 package com.turing.campsite.ui.screens.admin
 
 import androidx.compose.foundation.BorderStroke
@@ -19,19 +31,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,91 +53,45 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.data.model.User
-import com.turing.campsite.data.model.UserRole
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
 private val CardBorder = Color(0xFFDFE2D8)
 private val AvatarBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
-private val DeleteColor = Color(0xFFB45345)
 
 /**
- * Sample profiles shown when no profiles are passed in.
- */
-private val sampleProfiles = listOf(
-    User(
-        id = "1",
-        name = "Priya Shah",
-        email = "priya.s@example.com",
-        roles = listOf(UserRole.OWNER)
-    ),
-    User(
-        id = "2",
-        name = "Will Smith",
-        email = "willthesmith3@example.com",
-        roles = listOf(UserRole.OWNER)
-    ),
-    User(
-        id = "3",
-        name = "Maya Bennett",
-        email = "maya.b@example.com",
-        roles = listOf(UserRole.ENTRANT)
-    ),
-    User(
-        id = "4",
-        name = "Harry Potter",
-        email = "harrypotter67@example.com",
-        roles = listOf(UserRole.ENTRANT)
-    ),
-    User(
-        id = "5",
-        name = "Sophie Chen",
-        email = "sophie.c@example.com",
-        roles = listOf(UserRole.ENTRANT)
-    )
-)
-
-/**
- * Admin browse profiles screen.
+ * Displays registered user profiles for administrators.
  *
- * Displays the supplied profiles and optionally exposes an owner-role removal
- * action. The supplied callback runs only after confirmation. The default
- * profiles are for previews; the navigation route passes real state.
+ * Filters the supplied profiles locally by name or email and provides loading,
+ * empty-database, and no-search-results states. The caller loads the profiles.
+ * Profile deletion belongs to a separate admin feature.
  */
 @Composable
 fun AdminBrowseProfilesScreen(
     onBackClick: () -> Unit,
-    profiles: List<User> = sampleProfiles,
-    ownerRemovalEnabled: Boolean = false,
-    statusMessage: String? = null,
-    onRemoveOwner: (User) -> Unit = {}
+    profiles: List<User> = emptyList(),
+    isLoading: Boolean = false
 ) {
-    var selectedOwnerId by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedOwner = profiles.firstOrNull { it.id == selectedOwnerId }
-    if (selectedOwner != null && ownerRemovalEnabled) {
-        AlertDialog(
-            onDismissRequest = { selectedOwnerId = null },
-            title = { Text("Remove owner access?") },
-            text = { Text("Remove hosting access for ${selectedOwner.name}? Their account and booking history will be kept.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    selectedOwnerId = null
-                    onRemoveOwner(selectedOwner)
-                }) { Text("Remove owner access") }
-            },
-            dismissButton = {
-                TextButton(onClick = { selectedOwnerId = null }) { Text("Cancel") }
-            }
-        )
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    val query = searchQuery.trim()
+    val filteredProfiles = if (query.isEmpty()) {
+        profiles
+    } else {
+        profiles.filter { profile ->
+            profile.name.contains(query, ignoreCase = true) ||
+                    profile.email.contains(query, ignoreCase = true)
+        }
     }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PageBackground)
             .padding(horizontal = 24.dp, vertical = 20.dp)
     ) {
-        // Header with back button on the left
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -147,6 +113,7 @@ fun AdminBrowseProfilesScreen(
             Text(
                 text = "Browse Profiles",
                 fontSize = 24.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -154,38 +121,37 @@ fun AdminBrowseProfilesScreen(
 
         Spacer(modifier = Modifier.height(26.dp))
 
-        // Search bar (visual placeholder)
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            shape = RoundedCornerShape(10.dp),
-            color = CardBackground,
-            border = BorderStroke(1.dp, CardBorder)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = {
+                Text(
+                    text = "Search by name or email",
+                    fontSize = 12.sp,
+                    color = SecondaryText
+                )
+            },
+            leadingIcon = {
                 Icon(
                     imageVector = Icons.Outlined.Search,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = PrimaryColor
                 )
-
-                Text(
-                    text = "Search by name or email",
-                    fontSize = 12.sp,
-                    color = SecondaryText
-                )
-            }
-        }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = CardBackground,
+                unfocusedContainerColor = CardBackground,
+                focusedBorderColor = PrimaryColor,
+                unfocusedBorderColor = CardBorder
+            )
+        )
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Profile list heading
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -199,7 +165,7 @@ fun AdminBrowseProfilesScreen(
             )
 
             Text(
-                text = "${profiles.size} profiles",
+                text = "${filteredProfiles.size} profiles",
                 fontSize = 11.sp,
                 color = SecondaryText
             )
@@ -207,46 +173,67 @@ fun AdminBrowseProfilesScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (statusMessage != null) {
-            Text(statusMessage, color = PrimaryColor)
-            Spacer(modifier = Modifier.height(8.dp))
-        }
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = PrimaryColor)
+                }
+            }
 
-        // Scrollable profile list
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(
-                items = profiles,
-                key = { it.id }
-            ) { profile ->
-                AdminProfileCard(
-                    profile,
-                    if (ownerRemovalEnabled && canRemoveOwner(profile, "")) {
-                        { selectedOwnerId = profile.id }
-                    } else null
-                )
+            filteredProfiles.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (profiles.isEmpty()) {
+                            "No profiles registered yet."
+                        } else {
+                            "No profiles match your search."
+                        },
+                        fontSize = 14.sp,
+                        color = SecondaryText
+                    )
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(
+                        items = filteredProfiles,
+                        key = { it.id }
+                    ) { profile ->
+                        AdminProfileCard(profile)
+                    }
+                }
             }
         }
     }
 }
 
-/**
- * Displays an individual user profile for administrators.
- *
- * Offers a confirmed owner-access action for eligible profiles.
- */
+/** Displays one user's name, email, and assigned roles. */
 @Composable
-private fun AdminProfileCard(profile: User, onRemoveOwner: (() -> Unit)?) {
-    val initials = profile.name.split(" ")
+private fun AdminProfileCard(profile: User) {
+    val displayName = profile.name.ifBlank { "Unnamed profile" }
+    val initials = displayName.trim()
+        .split(Regex("\\s+"))
         .mapNotNull { it.firstOrNull()?.uppercase() }
         .joinToString("")
         .take(2)
 
     val roleText = profile.roles.joinToString(", ") {
         it.name.lowercase().replaceFirstChar { char -> char.uppercase() }
-    }
+    }.ifBlank { "No roles assigned" }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -259,7 +246,6 @@ private fun AdminProfileCard(profile: User, onRemoveOwner: (() -> Unit)?) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Profile avatar
             Box(
                 modifier = Modifier
                     .size(42.dp)
@@ -274,13 +260,12 @@ private fun AdminProfileCard(profile: User, onRemoveOwner: (() -> Unit)?) {
                 )
             }
 
-            // Profile information
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = profile.name,
+                    text = displayName,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PrimaryColor,
@@ -289,7 +274,7 @@ private fun AdminProfileCard(profile: User, onRemoveOwner: (() -> Unit)?) {
                 )
 
                 Text(
-                    text = profile.email,
+                    text = profile.email.ifBlank { "No email provided" },
                     fontSize = 11.sp,
                     color = SecondaryText,
                     maxLines = 1,
@@ -301,16 +286,6 @@ private fun AdminProfileCard(profile: User, onRemoveOwner: (() -> Unit)?) {
                     fontSize = 11.sp,
                     color = PrimaryColor
                 )
-            }
-
-            if (onRemoveOwner != null) {
-                IconButton(onClick = onRemoveOwner) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Remove owner access for ${profile.name}",
-                        tint = DeleteColor
-                    )
-                }
             }
         }
     }

@@ -15,12 +15,14 @@ object Routes {
 
     // Shared user screens
     const val USER_EDIT_PROFILE = "UserEditProfile"
+    const val APP_POLICY = "AppPolicy"
 
     // Administrator
     const val ADMIN_GRAPH = "AdminGraph"
     const val ADMIN_HOME = "AdminHome"
     const val ADMIN_PROFILE = "AdminProfile"
     const val ADMIN_BROWSE_PROFILE = "AdminBrowseProfile"
+    const val ADMIN_CAMPSITE_DETAILS = "AdminCampsiteDetails"
     const val ADMIN_BROWSE_CAMPSITE = "AdminBrowseCampsite"
     const val ADMIN_MESSAGE_LOG = "AdminMessageLog"
     const val ADMIN_BROWSE_IMAGE = "AdminBrowseImage"
@@ -36,6 +38,7 @@ object Routes {
     const val ENTRANT_NOTIFICATION = "EntrantNotification"
     const val ENTRANT_ACCEPT_RESERVATION = "EntrantAcceptReservation"
     const val ENTRANT_CAMPSITE_DETAILS = "EntrantCampsiteDetails"
+    const val ENTRANT_MESSAGE = "EntrantMessage"
 
     // Campsite Owner
     const val OWNER_HOME = "OwnerHome"
@@ -50,5 +53,7 @@ object Routes {
     const val OWNER_CAMPSITE_QR_CODE = "OwnerCampsiteQRCode"
     const val OWNER_EDIT_CAMPSITE = "OwnerEditCampsiteScreen"
     const val OWNER_NOTIFICATION = "OwnerNotification"
+    const val OWNER_ACTIVE_LOTTERIES ="ActiveLotteries"
+    const val OWNER_OPEN_LOTTERIES =   "OpenLotteries"
 }
 

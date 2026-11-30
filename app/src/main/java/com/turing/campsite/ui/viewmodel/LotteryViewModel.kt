@@ -36,6 +36,11 @@ class LotteryViewModel(
     var hasJoined by mutableStateOf(false)
         private set
 
+    var campsiteList by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    var ownerLot by mutableStateOf<List<Lottery>>(emptyList())
+
     /**
      * Loads the lotteries entrants can currently join.
      */
@@ -52,22 +57,29 @@ class LotteryViewModel(
      */
     fun loadForOwner(ownerReference: DocumentReference) {
         launchCall {
-            lotteries = repository.listByOwner(ownerReference)
+            ownerLot = repository.listByOwner(ownerReference.id)
         }
     }
 
-    fun selectWithCampID(campsiteId: String) {
+    fun selectWithCampID(campsiteId: String, entrantId: String = "") {
+        selectedLottery = null
+        entries = emptyList()
+        hasJoined = false
+
         launchCall {
             val lottery = repository.findLot(campsiteId)
             selectedLottery = lottery
+
             if (lottery == null) {
+                entries = emptyList()
+                hasJoined = false
                 errorMessage = "Lottery not found"
             } else {
-                val lotteryId = lottery.id
+                entries = repository.listEntries(lottery.id)
+                hasJoined = entries.any { it.entrantId == entrantId }
             }
         }
     }
-
 
     /**
      * Loads one lottery and its waitlist for a details screen.
@@ -78,31 +90,72 @@ class LotteryViewModel(
      * @param lotteryId the Firestore document id of the lottery
      * @param entrantId the uid of the user looking at the lottery
      */
-    fun select(lotteryId: String, entrantId: String) {
+    fun select(lotteryId: String, entrantId: String, onDone: () -> Unit = {}) {
+        selectedLottery = null
+        entries = emptyList()
+        hasJoined = false
+
         launchCall {
-            val lottery = repository.getLottery(lotteryId)
-            selectedLottery = lottery
-            if (lottery == null) {
-                entries = emptyList()
-                hasJoined = false
-                errorMessage = "Lottery not found"
-            } else {
-                entries = repository.listEntries(lotteryId)
-                hasJoined = entries.any { it.entrantId == entrantId }
+            try {
+                val lottery = repository.getLottery(lotteryId)
+                selectedLottery = lottery
+
+                if (lottery == null) {
+                    entries = emptyList()
+                    hasJoined = false
+                    errorMessage = "Lottery not found"
+                } else {
+                    entries = repository.listEntries(lotteryId)
+                    hasJoined = entries.any { it.entrantId == entrantId }
+                }
+            } finally {
+                onDone()
             }
         }
     }
-
     /**
      * Saves a new lottery and adds it to lotteries.
      *
      * @param lottery the lottery to add; its id is filled in by the repository
      */
-    fun add(lottery: Lottery) {
+    fun add(lottery: Lottery,  onDone: () -> Unit ={}) {
+        if (lottery.name.isBlank()){
+            errorMessage = "Lottery needs a name"
+            return
+        }
+        if(lottery.campsiteID.isEmpty()){
+            errorMessage = "Must select at least 1 campsite"
+            return
+        }
+        if (lottery.bookingStart == null || lottery.bookingEnd == null){
+            errorMessage = "Must select a booking range"
+            return
+        }
+        if (lottery.registrationStart == null || lottery.registrationEnd == null){
+            errorMessage = "Must select a registration range"
+            return
+        }
+        if(lottery.registrationEnd!!.toDate().after(lottery.bookingStart!!.toDate())){
+            errorMessage = "Please select a booking range after registration ends"
+            return
+        }
+        if (lottery.winnerCount < 1){
+            errorMessage = "At least 1 winner must be selected"
+            return
+        }
+        if (lottery.capOn && lottery.lotteryCap < 1){
+            errorMessage = "Please set a maximum amount of entries"
+            return
+        }
         launchCall {
             repository.add(lottery)
             lotteries = lotteries + lottery
+            onDone()
         }
+    }
+
+    fun addToList(campsiteList: List<String>, addcamp: String){
+
     }
 
     /**
@@ -110,11 +163,14 @@ class LotteryViewModel(
      *
      * @param lottery the edited lottery; its id must already be set
      */
-    fun update(lottery: Lottery) {
+    fun update(lottery: Lottery, onDone: () -> Unit = {}){
         launchCall {
             repository.update(lottery)
             lotteries = lotteries.map { if (it.id == lottery.id) lottery else it }
             if (selectedLottery?.id == lottery.id) selectedLottery = lottery
+
+
+            onDone()
         }
     }
 

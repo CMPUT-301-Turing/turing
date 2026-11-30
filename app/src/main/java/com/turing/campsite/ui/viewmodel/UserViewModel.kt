@@ -1,9 +1,15 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Profile photo add, change and remove (US 01.08.02).
+ * References: https://developer.android.com/training/data-storage/shared/photopicker
+ *             https://firebase.google.com/docs/firestore/quotas
+ */
 package com.turing.campsite.ui.viewmodel
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.turing.campsite.data.model.User
+import com.turing.campsite.data.repository.ImageStorage
 import com.turing.campsite.data.repository.UserRepository
 
 /**
@@ -55,11 +61,19 @@ class UserViewModel(
      * @param name the new display name
      * @param email the new contact email
      * @param phone the new contact phone number
+     * @param onSaved called after the update has been saved, not called if it fails
      */
-    fun updateProfile(uid: String, name: String, email: String, phone: String) {
+    fun updateProfile(
+        uid: String,
+        name: String,
+        email: String,
+        phone: String,
+        onSaved: () -> Unit = {}
+    ) {
         launchCall {
             repository.updateProfile(uid, name, email, phone)
             user = user?.copy(name = name, email = email, phone = phone)
+            onSaved()
         }
     }
 
@@ -73,6 +87,23 @@ class UserViewModel(
         launchCall {
             repository.setNotificationsEnabled(uid, enabled)
             user = user?.copy(notificationsEnabled = enabled)
+        }
+    }
+
+    /**
+     * Saves a new profile photo, or removes it when image is empty.
+     *
+     * @param uid the uid of the user to update
+     * @param image the photo as a Base64 JPEG, or empty to remove it
+     */
+    fun setProfileImage(uid: String, image: String) {
+        launchCall {
+            // The old photo is deleted from Storage once nothing points to it
+            val oldImage = (listOfNotNull(user) + users).firstOrNull { it.id == uid }?.profileImage.orEmpty()
+            repository.setProfileImage(uid, image)
+            if (oldImage != image) ImageStorage.delete(oldImage)
+            if (user?.id == uid) user = user?.copy(profileImage = image)
+            users = users.map { if (it.id == uid) it.copy(profileImage = image) else it }
         }
     }
 

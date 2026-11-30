@@ -11,21 +11,34 @@ service cloud.firestore {
         // keep uppercase to match User.kt
         && 'ADMIN' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
     }
-    function hostingAllowed(uid) {
-      return isSelf(uid) && !exists(/databases/$(database)/documents/ownerSuspensions/$(uid));
+    // A review and its rating contribution are written in the same transaction.
+    function reviewAggregateWritten(campsiteId, reviewId, delta) {
+      let before = get(/databases/$(database)/documents/campsites/$(campsiteId)).data;
+      let after = getAfter(/databases/$(database)/documents/campsites/$(campsiteId)).data;
+      return after.ratingReviewId == reviewId
+        && after.ratingCount == before.get('ratingCount', 0) + delta
+        && !('deletion' in before) && !('reviewCleanupUserId' in before);
     }
-    match /ownerSuspensions/{uid} {
-      allow read: if isAdmin();
-      allow create, update: if isAdmin() && !isSelf(uid)
-        && request.resource.data.removedBy == request.auth.uid;
-      allow delete: if isAdmin();
+    function validReviewRatingUpdate(id) {
+      let after = request.resource.data;
+      let reviewId = after.ratingReviewId;
+      let path = /databases/$(database)/documents/campsites/$(id)/reviews/$(reviewId);
+      let added = !exists(path) && existsAfter(path);
+      let review = added ? getAfter(path).data : get(path).data;
+      let delta = added ? 1 : -1;
+      let count = resource.data.get('ratingCount', 0) + delta;
+      let average = count == 0 ? 0 :
+        (resource.data.get('ratingAverage', 0) * resource.data.get('ratingCount', 0) + delta * review.rating) / count;
+      return signedIn() && !('deletion' in resource.data) && !('reviewCleanupUserId' in resource.data)
+        && after.diff(resource.data).affectedKeys().hasOnly(['ratingAverage', 'ratingCount', 'ratingReviewId'])
+        && review.rating >= 1 && review.rating <= 5
+        && ((added && review.entrantId == request.auth.uid) || (!added && !existsAfter(path) && isAdmin()))
+        && count >= 0 && after.ratingCount == count
+        && after.ratingAverage - average < 0.000001 && average - after.ratingAverage < 0.000001;
     }
     match /users/{uid} {
       allow read: if signedIn();
-      allow create: if isSelf(uid)
-        && request.resource.data.roles is list
-        && request.resource.data.roles.hasOnly(['ENTRANT', 'OWNER'])
-        && (!('OWNER' in request.resource.data.roles) || hostingAllowed(uid));
+      allow create: if isSelf(uid);
 
 
       allow update: if (request.resource.data.roles == resource.data.roles && isSelf(uid)) || isAdmin();
@@ -37,13 +50,19 @@ service cloud.firestore {
       allow read: if signedIn();
 
 
-      allow create: if hostingAllowed(request.resource.data.ownerId);
+      allow create: if request.resource.data.ownerId == request.auth.uid && signedIn();
 
-      allow update, delete: if signedIn()
-        && (hostingAllowed(resource.data.ownerId) || isAdmin());
+      allow update: if validReviewRatingUpdate(id) || (signedIn()
+        && (resource.data.ownerId == request.auth.uid || isAdmin()));
+      allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
       match /reviews/{reviewId} {
         allow read: if signedIn();
-        allow create: if signedIn();
+        allow create: if signedIn() && request.resource.data.entrantId == request.auth.uid
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && reviewAggregateWritten(id, reviewId, 1);
+        // Keep main's atomic campsite-and-reviews deletion working as well.
+        allow delete: if isAdmin() && (reviewAggregateWritten(id, reviewId, -1)
+          || !existsAfter(/databases/$(database)/documents/campsites/$(id)));
       }
     }
 
@@ -51,10 +70,10 @@ service cloud.firestore {
       allow read: if signedIn();
 
 
-      allow create: if hostingAllowed(request.resource.data.ownerId);
+      allow create: if request.resource.data.ownerId == request.auth.uid && signedIn();
 
       allow update, delete: if signedIn()
-        && (hostingAllowed(resource.data.ownerId) || isAdmin());
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
       match /entries/{entrantId} {
         allow read: if signedIn();
         allow create, delete: if isSelf(entrantId);
@@ -65,12 +84,12 @@ service cloud.firestore {
       allow read, create: if signedIn();
       allow update: if signedIn()
         && (resource.data.entrantId == request.auth.uid
-            || hostingAllowed(resource.data.ownerId)
+            || resource.data.ownerId == request.auth.uid
             || isAdmin())
         && (resource.data.status == request.resource.data.status
             || request.resource.data.status != 'REJECTED'
             || (resource.data.status == 'ACTIVE'
-                && (hostingAllowed(resource.data.ownerId) || isAdmin())
+                && (resource.data.ownerId == request.auth.uid || isAdmin())
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
     }
 

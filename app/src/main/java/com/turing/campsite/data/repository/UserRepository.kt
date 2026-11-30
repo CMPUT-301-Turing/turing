@@ -1,10 +1,19 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Profile photo add, change and remove (US 01.08.02).
+ * References: https://developer.android.com/training/data-storage/shared/photopicker
+ *             https://firebase.google.com/docs/firestore/quotas
+ */
+/* AI Assistance Disclosure: OpenAI, ChatGPT (GPT-6), 2026-11-26.
+ * Scope: Role-aware view switching using the signed-in profile and shared navigation guards.
+ */
 package com.turing.campsite.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FieldValue
-import com.turing.campsite.data.model.UserRole
 import com.turing.campsite.data.model.User
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 /**
  * Reads and writes the "users" collection in Firestore.
@@ -14,8 +23,7 @@ import kotlinx.coroutines.tasks.await
  * Auth uid from DeviceAuthManager.
  */
 class UserRepository {
-    private val firestore = FirebaseFirestore.getInstance()
-    private val users = firestore.collection("users")
+    private val users = FirebaseFirestore.getInstance().collection("users")
 
     /**
      * Loads one user by uid.
@@ -28,6 +36,36 @@ class UserRepository {
         val user = doc.toObject(User::class.java) ?: return null
         user.id = doc.id
         return user
+    }
+
+    /** Observe profile edits and role changes without replacing the authenticated account. */
+    fun observe(uid: String): Flow<User?> = callbackFlow {
+        val listener = users.document(uid).addSnapshotListener { snapshot, failure ->
+            if (failure != null) {
+                close(failure)
+            } else {
+                try {
+                    val user = if (snapshot == null || !snapshot.exists()) null else {
+                        // A missing roles field must not inherit User's new-account defaults.
+                        val roles = snapshot.get("roles") as? List<*>
+                            ?: error("Your profile has no role information")
+                        val user = snapshot.toObject(User::class.java)
+                            ?: error("Your profile could not be loaded")
+                        user.roles = roles.map { role ->
+                            check(role is String) { "Your profile has invalid role information" }
+                            com.turing.campsite.data.model.UserRole.entries.firstOrNull { it.name == role }
+                                ?: error("Your profile has invalid role information")
+                        }
+                        user.id = snapshot.id
+                        user
+                    }
+                    trySend(user)
+                } catch (failure: Exception) {
+                    close(failure)
+                }
+            }
+        }
+        awaitClose { listener.remove() }
     }
 
     /**
@@ -62,6 +100,16 @@ class UserRepository {
     }
 
     /**
+     * Saves or removes a user's profile photo.
+     *
+     * @param uid the uid of the user to update
+     * @param image the photo as a Base64 JPEG, or empty to remove it
+     */
+    suspend fun setProfileImage(uid: String, image: String) {
+        users.document(uid).update("profileImage", image).await()
+    }
+
+    /**
      * Loads every user, for the admin screens.
      *
      * @return all users in the collection
@@ -71,31 +119,6 @@ class UserRepository {
         return snapshot.documents.mapNotNull { doc ->
             doc.toObject(User::class.java)?.also { it.id = doc.id }
         }
-    }
-
-    /**
-     * Revokes the owner role without deleting the account or its historical data.
-     * The transaction records the acting admin and server timestamp alongside the role change.
-     * Firestore rules use this suspension for hosting writes; this action does not unlist campsites.
-     * @param uid the hosting account to suspend
-     * @param adminId the administrator who authorized the change
-     */
-    suspend fun removeOwnerAccess(uid: String, adminId: String) {
-        require(uid.isNotBlank() && adminId.isNotBlank() && uid != adminId)
-        val target = users.document(uid)
-        val suspension = firestore.collection("ownerSuspensions").document(uid)
-        firestore.runTransaction { transaction ->
-            val roles = transaction.get(target).toObject(User::class.java)?.roles.orEmpty()
-            check(UserRole.OWNER in roles && UserRole.ADMIN !in roles) {
-                "This profile is not an eligible owner."
-            }
-            transaction.update(target, "roles", (roles - UserRole.OWNER).map { it.name })
-            transaction.set(suspension, mapOf(
-                "removedBy" to adminId,
-                "removedAt" to FieldValue.serverTimestamp()
-            ))
-            Unit
-        }.await()
     }
 
     /**

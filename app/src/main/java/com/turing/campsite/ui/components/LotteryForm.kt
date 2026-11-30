@@ -1,8 +1,10 @@
 package com.turing.campsite.ui.components
 
+import android.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -14,9 +16,11 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +38,13 @@ import com.google.firebase.Timestamp
 
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.data.model.Campsite
+import com.turing.campsite.data.model.Lottery
+import com.turing.campsite.ui.viewmodel.LotteryViewModel
+import kotlinx.coroutines.launch
+import java.sql.Time
 import java.util.Date
+import kotlin.time.Clock
+import com.turing.campsite.ui.theme.Fraunces
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -43,21 +53,12 @@ private val FieldBackground = Color(0xFFF4F2EB)
 private val SelectedBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
 
-/**
- * Temporary campsite information for lottery selection.
- */
-data class LotteryCampsitePreview(
-    val id: String,
-    val name: String,
-    val location: String
-)
 
 /**
  * Form data for creating or editing a lottery.
- *
- * Values are temporary until database integration.
  */
 data class LotteryFormData(
+    val ownerId: String = "",
     val selectedCampsiteIds: Set<String> = emptySet(),
     val registrationStart: Timestamp? = null,
     val registrationEnd: Timestamp? = null,
@@ -65,31 +66,18 @@ data class LotteryFormData(
     val bookingEnd: Timestamp? = null,
     val numberOfWinners: String = "",
     val maximumCapacityEnabled: Boolean = false,
-    val waitlistCapacity: String = ""
+    val lotteryCapacity: String = "",
+    val ownersList: List<String> = emptyList(),
+    val name: String = "",
+    val multi: Boolean = false
+
 )
 
-private val sampleCampsites = listOf(
-    LotteryCampsitePreview(
-        id = "pinewood",
-        name = "Pinewood Retreat",
-        location = "New Forest, Hampshire"
-    ),
-    LotteryCampsitePreview(
-        id = "willowbank",
-        name = "Willowbank Meadow",
-        location = "Bakewell, Peak District"
-    ),
-    LotteryCampsitePreview(
-        id = "fellside",
-        name = "Fellside Farm",
-        location = "Keswick, Lake District"
-    ),
-    LotteryCampsitePreview(
-        id = "riverbend",
-        name = "Riverbend Glade",
-        location = "Dartmoor, Devon"
-    )
-)
+enum class LotteryFormMode {
+    CREATE,
+    EDIT,
+    MULTI
+}
 
 /**
  * Shared form for creating and editing lotteries.
@@ -102,6 +90,9 @@ private val sampleCampsites = listOf(
  */
 @Composable
 fun LotteryForm(
+    ownerId: String = "",
+    lotteryViewModel: LotteryViewModel,
+    mode: LotteryFormMode,
     campsites: List<Campsite> = emptyList(),
     title: String,
     description: String,
@@ -109,9 +100,34 @@ fun LotteryForm(
     onBackClick: () -> Unit,
     onSubmitClick: (LotteryFormData) -> Unit,
     initialData: LotteryFormData = LotteryFormData(),
+    entrantCount: Int = 0,
+    currentOwnerId: String? = null
 ) {
     var formData by remember(initialData) {
         mutableStateOf(initialData)
+    }
+    val availableCampsites = when (mode){
+        LotteryFormMode.CREATE -> campsites
+        LotteryFormMode.EDIT,
+        LotteryFormMode.MULTI -> campsites.filter{ campsite ->
+            campsite.ownerId == currentOwnerId ||
+                    campsite.ownerId in initialData.ownersList
+        }
+    }
+
+    val submit = when (mode){
+        LotteryFormMode.CREATE ->
+            formData.selectedCampsiteIds.isNotEmpty()
+
+        LotteryFormMode.EDIT ->
+            formData.selectedCampsiteIds.isNotEmpty() &&
+                    (formData.numberOfWinners.toIntOrNull()?: 0)> 0 &&
+                    (!formData.maximumCapacityEnabled || (formData.lotteryCapacity.toIntOrNull() ?: 0)>=entrantCount)
+
+        LotteryFormMode.MULTI -> campsites.any {
+            it.ownerId == currentOwnerId &&
+                    it.id in formData.selectedCampsiteIds
+        }
     }
 
     Column(
@@ -147,6 +163,7 @@ fun LotteryForm(
             Text(
                 text = title,
                 fontSize = 22.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -170,75 +187,103 @@ fun LotteryForm(
             )
 
             LotteryCampsiteSection(
-                campsites = campsites,
+                campsites = availableCampsites,
                 selectedIds = formData.selectedCampsiteIds,
                 onCampsiteToggled = { campsiteId ->
-                    val selectedIds = formData.selectedCampsiteIds
-
-                    formData = formData.copy(
-                        selectedCampsiteIds = if (campsiteId in selectedIds) {
-                            selectedIds - campsiteId
+                    val updatedSelectedIds =
+                        if (campsiteId in formData.selectedCampsiteIds) {
+                            formData.selectedCampsiteIds - campsiteId
                         } else {
-                            selectedIds + campsiteId
+                            formData.selectedCampsiteIds + campsiteId
                         }
+                    val updatedOwnerList = (
+                            campsites
+                                .filter { it.id in updatedSelectedIds }
+                                .map { it.ownerId }
+                                .filter { it != ownerId }
+                            ).distinct()
+                    formData = formData.copy(
+                        selectedCampsiteIds = updatedSelectedIds,
+                        ownersList = updatedOwnerList
                     )
                 }
             )
 
-            LotteryDatePeriodSection(
-                title = "Registration Period",
-                description = "When entrants can join the waitlist.",
-                startDate = formData.registrationStart,
-                endDate = formData.registrationEnd,
-                onStartDateChange= {
-                    formData = formData.copy(
-                        registrationEnd = it
-                    )
-                },
-                onEndDateChange = {
-                    formData = formData.copy(
-                        registrationEnd = it
-                    )
-                }
-            )
+            if (mode == LotteryFormMode.CREATE) {
+                LotteryDatePeriodSection(
+                    title = "Registration Period",
+                    description = "When entrants can join the waitlist.",
+                    startDate = formData.registrationStart,
+                    endDate = formData.registrationEnd,
+                    onStartDateChange = {
+                        formData = formData.copy(
+                            registrationStart = it
+                        )
+                    },
+                    onEndDateChange = {
+                        formData = formData.copy(
+                            registrationEnd = it
+                        )
+                    }
+                )
 
-            LotteryDatePeriodSection(
-                title = "Booking Period",
-                description = "When winners can book their stay.",
-                startDate = formData.registrationStart,
-                endDate = formData.registrationEnd,
-                onStartDateChange= {
-                    formData = formData.copy(
-                        registrationEnd = it
-                    )
-                },
-                onEndDateChange = {
-                    formData = formData.copy(
-                        registrationEnd = it
-                    )
-                }
-            )
+                LotteryDatePeriodSection(
+                    title = "Booking Period",
+                    description = "When winners can book their stay.",
+                    startDate = formData.bookingStart,
+                    endDate = formData.bookingEnd,
+                    onStartDateChange = {
+                        formData = formData.copy(
+                            bookingStart = it
+                        )
+                    },
+                    onEndDateChange = {
+                        formData = formData.copy(
+                            bookingEnd = it
+                        )
+                    }
+                )
+            }
 
-            LotterySettingsSection(
-                numberOfWinners = formData.numberOfWinners,
-                maximumCapacityEnabled = formData.maximumCapacityEnabled,
-                waitlistCapacity = formData.waitlistCapacity,
-                onNumberOfWinnersChange = {
-                    formData = formData.copy(
-                        numberOfWinners = it
-                    )
-                },
-                onMaximumCapacityChange = {
-                    formData = formData.copy(
-                        maximumCapacityEnabled = it
-                    )
-                },
-                onWaitlistCapacityChange = {
-                    formData = formData.copy(
-                        waitlistCapacity = it
-                    )
-                }
-            )
+
+
+
+            if (mode == LotteryFormMode.CREATE || mode == LotteryFormMode.EDIT) {
+                LotterySettingsSection(
+                    numberOfWinners = formData.numberOfWinners,
+                    maximumCapacityEnabled = formData.maximumCapacityEnabled,
+                    lotteryCapacity = formData.lotteryCapacity,
+                    multi = formData.multi,
+                    name = formData.name,
+                    onNumberOfWinnersChange = {
+                        formData = formData.copy(
+                            numberOfWinners = it
+                        )
+                    },
+                    onMaximumCapacityChange = {
+                        formData = formData.copy(
+                            maximumCapacityEnabled = it
+                        )
+                    },
+                    onLotteryCapacityChange = {
+                        formData = formData.copy(
+                            lotteryCapacity = it
+                        )
+                    },
+                    onNameChange = {
+                        formData = formData.copy(
+                            name = it
+                        )
+                    },
+                    onMultiChange = {
+                        formData = formData.copy(
+                            multi = it
+                        )
+                    },
+                    mode = mode,
+                    entrantCount = entrantCount
+                )
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -248,7 +293,9 @@ fun LotteryForm(
 
         Button(
             onClick = {
-                onSubmitClick(formData)
+                if (submit) {
+                    onSubmitClick(formData)
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -396,6 +443,7 @@ private fun LotteryCampsiteSection(
  *
  * The same component is used for registration and booking.
  */
+
 @Composable
 private fun LotteryDatePeriodSection(
     title: String,
@@ -409,72 +457,30 @@ private fun LotteryDatePeriodSection(
         title = title,
         description = description
     ) {
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            LotteryDateInput(
-                label = "Start Date",
-                onDateSelected = onStartDateChange,
-                modifier = Modifier.weight(1f)
-            )
-
-            LotteryDateInput(
-                label = "End Date",
-                onDateSelected = onEndDateChange,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-/**
- * Editable date field with a calendar icon.
- *
- * A native date picker can replace this text input
- * when date validation is implemented.
- */
-@Composable
-private fun LotteryDateInput(
-    label: String,
-    onDateSelected: (Timestamp) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = label
+        val state = rememberDateRangePickerState(
+            initialSelectedStartDateMillis = startDate?.toDate()?.time,
+            initialSelectedEndDateMillis = endDate?.toDate()?.time
         )
-        Spacer(modifier = Modifier.height(4.dp))
-
-        val datePickerState = rememberDatePickerState()
-        val dateFormatter = remember { DatePickerDefaults.dateFormatter() }
-        DatePicker(
-            state = datePickerState,
-            dateFormatter = dateFormatter,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Button(
-            onClick = {
-                val selectedMillis = datePickerState.selectedDateMillis?.let { millis ->
-                    Timestamp(Date(millis))
-
-                }
-                selectedMillis?.let{
-                    onDateSelected(it)
-                }
+        LaunchedEffect(state.selectedStartDateMillis) {
+            state.selectedStartDateMillis?.let { millis ->
+                onStartDateChange(Timestamp(Date(millis)))
             }
-        )
-        {
-            Text("Confirm")
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        LaunchedEffect(state.selectedEndDateMillis) {
+            state.selectedEndDateMillis?.let { millis ->
+                onEndDateChange(Timestamp(Date(millis)))
+            }
+        }
 
+
+
+            DateRangePicker(state = state,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(500.dp))
+        }
     }
-}
+
 
 /**
  * Lottery winner count and optional waitlist capacity.
@@ -483,21 +489,29 @@ private fun LotteryDateInput(
 private fun LotterySettingsSection(
     numberOfWinners: String,
     maximumCapacityEnabled: Boolean,
-    waitlistCapacity: String,
+    lotteryCapacity: String,
+    name: String,
+    multi: Boolean,
     onNumberOfWinnersChange: (String) -> Unit,
     onMaximumCapacityChange: (Boolean) -> Unit,
-    onWaitlistCapacityChange: (String) -> Unit
+    onLotteryCapacityChange: (String) -> Unit,
+    onNameChange: (String) -> Unit,
+    onMultiChange: (Boolean) -> Unit,
+    mode: LotteryFormMode,
+    entrantCount: Int
 ) {
     LotterySectionCard(
         title = "Lottery Settings",
         description = ""
     ) {
-        LotteryNumberInput(
-            label = "Number of Winners",
-            value = numberOfWinners,
-            suffix = "winners",
-            onValueChange = onNumberOfWinnersChange
-        )
+        if (mode == LotteryFormMode.CREATE || mode == LotteryFormMode.EDIT) {
+            LotteryNumberInput(
+                label = "Number of Winners",
+                value = numberOfWinners,
+                suffix = "winners",
+                onValueChange = onNumberOfWinnersChange
+            )
+        }
 
         Text(
             text = "Total winners across the selected campsites.",
@@ -531,21 +545,110 @@ private fun LotterySettingsSection(
             )
         }
 
+        if (mode == LotteryFormMode.CREATE) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Multi-Owner lottery?",
+                    fontSize = 12.sp,
+                    color = PrimaryColor
+                )
+                Switch(
+                    checked = multi,
+                    onCheckedChange = onMultiChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = PrimaryColor
+                    )
+                )
+            }
+        }
+
         if (maximumCapacityEnabled) {
             LotteryNumberInput(
-                label = "Waitlist Capacity",
-                value = waitlistCapacity,
+                label = "Lottery Capacity",
+                value = lotteryCapacity,
                 suffix = "entrants",
-                onValueChange = onWaitlistCapacityChange
+                onValueChange = { newValue ->
+                    val capacity = newValue.toIntOrNull()
+                    if (newValue.isEmpty() || (capacity != null && capacity >= entrantCount)){
+                        onLotteryCapacityChange(newValue)
+                    }
+                }
+            )
+            Text(
+                text = "Capacity cannot be less than entrant count",
+                fontSize = 10.sp,
+                color = SecondaryText
             )
         }
 
         Text(
-            text = "Registration closes when the waitlist is full. Turn off for unlimited entries.",
+            text = "Additional entrants added to a waitlist",
             fontSize = 10.sp,
             lineHeight = 14.sp,
             color = SecondaryText
         )
+
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "Name Your Lottery",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = PrimaryColor
+            )
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(7.dp),
+                color = FieldBackground,
+                border = BorderStroke(1.dp, CardBorder)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicTextField(
+                        value = name,
+                        onValueChange = { newValue ->
+                            if (newValue != null) {
+                                onNameChange(newValue)
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text
+                        ),
+                        textStyle = TextStyle(
+                            fontSize = 12.sp,
+                            color = PrimaryColor
+                        ),
+                        cursorBrush = SolidColor(PrimaryColor),
+                        decorationBox = {innerTextField ->
+                            if (name.isEmpty()){
+                                Text(
+                                    text = "Enter a name",
+                                    color = SecondaryText,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            innerTextField()
+                        }
+                    )
+
+                }
+            }
+        }
     }
 }
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 
 import com.google.firebase.Timestamp
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.ui.theme.Fraunces
 import com.turing.campsite.data.model.Reservation
 import com.turing.campsite.data.model.ReservationStatus
 import com.turing.campsite.data.model.reservationDayStart
@@ -77,7 +78,9 @@ fun OwnerCampsiteHistoryScreen(
     onRejectClick: (String) -> Unit,
     reservations: List<Reservation>,
     isLoading: Boolean = false,
-    statusMessage: String? = null
+    statusMessage: String? = null,
+    campsiteName: String? = null,
+    entrantNames: Map<String, String> = emptyMap()
 ) {
     var selectedSection by rememberSaveable {
         mutableStateOf(OwnerReservationTab.ACTIVE)
@@ -136,6 +139,7 @@ fun OwnerCampsiteHistoryScreen(
             Text(
                 text = "Reservations",
                 fontSize = 22.sp,
+                fontFamily = Fraunces,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryColor
             )
@@ -176,7 +180,7 @@ fun OwnerCampsiteHistoryScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "All your campsites",
+            text = campsiteName ?: "Selected campsite",
             fontSize = 11.sp,
             color = SecondaryText
         )
@@ -205,6 +209,8 @@ fun OwnerCampsiteHistoryScreen(
             ) { reservation ->
                 OwnerReservationCard(
                     reservation = reservation,
+                    entrantName = entrantNames[reservation.entrantId]?.takeIf { it.isNotBlank() },
+                    campsiteName = campsiteName,
                     status = reservation.statusForOwnerHistory(dayStart),
                     onMessageClick = {
                         onMessageClick(reservation.id)
@@ -309,6 +315,8 @@ private fun ReservationSectionTabs(
 @Composable
 private fun OwnerReservationCard(
     reservation: Reservation,
+    entrantName: String?,
+    campsiteName: String?,
     status: ReservationStatus,
     onMessageClick: () -> Unit,
     onRejectClick: () -> Unit,
@@ -334,21 +342,21 @@ private fun OwnerReservationCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = reservation.entrantId,
+                        text = entrantName ?: reservation.entrantId,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = PrimaryColor
                     )
 
                     Text(
-                        text = reservation.campsiteId.takeIf { it.isNotBlank() }
+                        text = campsiteName ?: reservation.campsiteId.takeIf { it.isNotBlank() }
                             ?.let { "Campsite ref: $it" } ?: "Campsite unavailable",
                         fontSize = 12.sp,
                         color = PrimaryColor
                     )
 
                     Text(
-                        text = formatDate(reservation.startDate),
+                        text = "${formatDate(reservation.startDate)} - ${formatDate(reservation.endDate)}",
                         fontSize = 11.sp,
                         color = SecondaryText
                     )

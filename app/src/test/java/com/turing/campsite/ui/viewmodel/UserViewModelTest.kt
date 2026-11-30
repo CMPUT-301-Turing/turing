@@ -1,3 +1,6 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Test for removing a profile photo (US 01.08.02).
+ */
 package com.turing.campsite.ui.viewmodel
 
 import com.turing.campsite.data.model.User
@@ -104,6 +107,27 @@ class UserViewModelTest {
     }
 
     @Test
+    fun updateProfile_saved_callsOnSaved() = runBlocking<Unit> {
+        var saved = false
+
+        viewModel.updateProfile("u1", "Alice", "", "", onSaved = { saved = true })
+
+        assertTrue(saved)
+    }
+
+    @Test
+    fun updateProfile_repositoryFails_doesNotCallOnSaved() = runBlocking<Unit> {
+        doThrow(IllegalStateException("no internet")).`when`(repository)
+            .updateProfile("u1", "Alice", "", "")
+        var saved = false
+
+        viewModel.updateProfile("u1", "Alice", "", "", onSaved = { saved = true })
+
+        assertFalse(saved) // the edit screen stays open so the user can try again
+        assertEquals("no internet", viewModel.errorMessage)
+    }
+
+    @Test
     fun setNotificationsEnabled_turnedOff_userOptedOut() = runBlocking<Unit> {
         doReturn(alice).`when`(repository).get("u1")
         viewModel.load("u1")
@@ -112,6 +136,28 @@ class UserViewModelTest {
 
         verify(repository).setNotificationsEnabled("u1", false)
         assertEquals(false, viewModel.user?.notificationsEnabled) // was true by default
+    }
+
+    @Test
+    fun setProfileImage_empty_photoRemoved() = runBlocking<Unit> {
+        doReturn(alice.copy(profileImage = "abc")).`when`(repository).get("u1")
+        viewModel.load("u1")
+
+        viewModel.setProfileImage("u1", "")
+
+        verify(repository).setProfileImage("u1", "")
+        assertEquals("", viewModel.user?.profileImage) // was "abc"
+    }
+
+    @Test
+    fun setProfileImage_adminRemovesOtherUsersPhoto_listUpdated() = runBlocking<Unit> {
+        val bob = User(id = "u2", name = "Bob", profileImage = "abc")
+        doReturn(listOf(alice, bob)).`when`(repository).listAll()
+        viewModel.loadAll()
+
+        viewModel.setProfileImage("u2", "")
+
+        assertEquals("", viewModel.users[1].profileImage) // was "abc"
     }
 
     @Test

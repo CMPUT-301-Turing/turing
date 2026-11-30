@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
+import com.turing.campsite.ui.viewmodel.LotteryViewModel
 
 /**
  * EntrantHomeScreen UI tests
@@ -24,12 +25,13 @@ class EntrantHomeScreenTest {
     fun entrantHomeScreen_rendersHeader() {
         // create the view model outside the composable
         val campsiteViewModel = CampsiteViewModel()
+        val lotteryViewModel = LotteryViewModel()
 
         composeTestRule.setContent {
             EntrantHomeScreen(
                 campsiteViewModel = campsiteViewModel,
-                onCampsiteClick = {}
-            )
+                lotteryViewModel = lotteryViewModel
+            ) {}
         }
 
         // check main title

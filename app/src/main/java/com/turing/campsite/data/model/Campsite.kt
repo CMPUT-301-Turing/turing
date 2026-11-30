@@ -15,7 +15,7 @@ import com.google.firebase.Timestamp
  * @property description the amenities and other details shown to entrants
  * @property maxOccupancy the maximum number of people allowed
  * @property tags keywords used for filtering, for example "lake" or "pets"
- * @property imageUrl where the campsite picture is stored, optional
+ * @property imageUrl the campsite photo as a Base64 JPEG, or empty for no photo
  * @property ratingAverage the average of all review ratings
  * @property ratingCount how many reviews the campsite has
  * @property rulesText the rules an entrant must accept before reserving
