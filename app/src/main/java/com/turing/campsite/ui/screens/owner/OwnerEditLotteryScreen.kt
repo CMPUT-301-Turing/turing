@@ -21,11 +21,14 @@ import com.turing.campsite.ui.viewmodel.LotteryViewModel
 fun OwnerEditLotteryScreen(
     lotteryViewModel: LotteryViewModel,
     campsites: List<Campsite> = emptyList(),
+    currentOwnerId: String,
     onBackClick: () -> Unit,
     initialData: LotteryFormData = LotteryFormData(),
     onUpdateClick: (LotteryFormData) -> Unit = {}
 ) {
     LotteryForm(
+        ownerId = initialData.ownerId,
+        currentOwnerId = currentOwnerId,
         lotteryViewModel = lotteryViewModel,
         mode = LotteryFormMode.EDIT,
         campsites = campsites,

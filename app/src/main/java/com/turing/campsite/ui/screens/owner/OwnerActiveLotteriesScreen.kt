@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.ui.components.CampsiteCard
+import com.turing.campsite.ui.components.LotteryCard
 import com.turing.campsite.ui.viewmodel.LotteryViewModel
 
 @Composable
@@ -42,9 +43,9 @@ fun OwnerActiveLotteriesScreen(
     onBackClick: () -> Unit,
     onLotteryClick: (String) -> Unit
 ){
-    TODO()
+
     OwnerActiveLotteriesScreen(
-        lotteries = lotteryViewModel.lotteries,
+        lotteries = lotteryViewModel.ownerLot,
         onBackClick = onBackClick,
         onLotteryClick = onLotteryClick
     )
@@ -56,40 +57,50 @@ fun OwnerActiveLotteriesScreen(
     onBackClick: () -> Unit,
     onLotteryClick: (String) -> Unit
 ){
-    TODO()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        modifier = Modifier.fillMaxSize()
     ) {
-        IconButton(
-            onClick = onBackClick,
-            modifier = Modifier.size(36.dp)
-        ){
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                tint =PrimaryColor
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+        ) {
+            IconButton(
+                onClick = onBackClick,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = PrimaryColor
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Active Lotteries",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = PrimaryColor
             )
         }
 
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "Active Lotteries",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = PrimaryColor
-        )
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        //Spacer(modifer = Modifier.height(10.dp))
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            items(
+                items = lotteries,
+                key = { it.id }
+            ) { lottery ->
+                LotteryCard(
+                    lottery = lottery,
+                    onClick = {
+                        onLotteryClick(lottery.id)
+                    }
+                )
 
-
-
+            }
+        }
     }
 }

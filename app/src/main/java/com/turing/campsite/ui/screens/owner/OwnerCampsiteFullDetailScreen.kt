@@ -1,4 +1,3 @@
-
 package com.turing.campsite.ui.screens.owner
 
 import androidx.compose.foundation.BorderStroke
@@ -26,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -48,6 +48,7 @@ import com.turing.campsite.PrimaryColor
 
 import com.turing.campsite.data.model.Review
 import com.turing.campsite.data.model.Campsite
+import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.data.model.Reservation
 import com.turing.campsite.data.model.ReservationStatus
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
@@ -56,7 +57,6 @@ import com.turing.campsite.ui.viewmodel.ReservationViewModel
 
 import java.text.SimpleDateFormat
 import java.util.Calendar
-
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val CardBackground = Color(0xFFFCFBF7)
@@ -75,14 +75,15 @@ fun OwnerCampsiteFullDetailScreen(
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
     onQRCodeClick: () -> Unit,
-    onEditLotteryClick: () -> Unit,
-    onLotteryClick: () -> Unit,
+    onEditLotteryClick: (String) -> Unit,
+    onLotteryClick: (String) -> Unit,
     onReservationsClick: () -> Unit,
     campsiteViewModel: CampsiteViewModel,
     lotteryViewModel: LotteryViewModel,
     reservationViewModel: ReservationViewModel,
     campsiteId: String
 ) {
+
     LaunchedEffect(campsiteId) {
         campsiteViewModel.select(campsiteId)
     }
@@ -97,6 +98,7 @@ fun OwnerCampsiteFullDetailScreen(
 
     OwnerCampsiteFullDetailScreen(
         campsite = campsiteViewModel.selectedCampsite,
+        lotteries = lotteryViewModel.campsiteLotteries,
         onBackClick = onBackClick,
         onEditClick = onEditClick,
         onQRCodeClick = onQRCodeClick,
@@ -116,6 +118,7 @@ fun OwnerCampsiteFullDetailScreen(
 @Composable
 fun OwnerCampsiteFullDetailScreen(
     campsite: Campsite?,
+    lotteries: List<Lottery>,
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
     onQRCodeClick: () -> Unit,
@@ -198,13 +201,6 @@ fun OwnerCampsiteFullDetailScreen(
                             onClick = onQRCodeClick,
                             modifier = Modifier.weight(1f)
                         )
-
-                        CampsiteAction(
-                            label = "Edit Lottery",
-                            icon = Icons.Outlined.ConfirmationNumber,
-                            onClick = onEditLotteryClick,
-                            modifier = Modifier.weight(1f)
-                        )
                     }
 
 
@@ -229,7 +225,9 @@ fun OwnerCampsiteFullDetailScreen(
                     )
 
                     CampsiteViewSection(
+                        lotteries = lotteries,
                         onLotteryClick = onLotteryClick,
+                        onEditLotteryClick = onEditLotteryClick,
                         onReservationsClick = onReservationsClick
                     )
 
@@ -483,8 +481,10 @@ private fun BookedDatesSection(reservations: List<Reservation>) {
  */
 @Composable
 private fun CampsiteViewSection(
-    onLotteryClick: () -> Unit,
-    onReservationsClick: () -> Unit
+    onLotteryClick: (String) -> Unit,
+    onEditLotteryClick: (String) -> Unit,
+    onReservationsClick: () -> Unit,
+    lotteries: List<Lottery>
 ) {
     CampsiteDetailCard {
         Row(
@@ -507,14 +507,39 @@ private fun CampsiteViewSection(
         }
 
         // Lottery and waitlist details
-        OwnerDetailLink(
-            icon = Icons.Outlined.Groups,
-            title = "Lottery & Waitlist Details",
-            subtitle = "Entrants waiting for a place",
-            count = "12",
-            onClick = onLotteryClick
+        Text(
+            text = "Lotteries (${lotteries.size})",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = PrimaryColor
         )
 
+        if (lotteries.isEmpty()){
+            Text(
+                text = "No Lotteries available",
+                fontSize = 12.sp,
+                color = SecondaryText
+            )
+        } else {
+            lotteries.forEach { lottery ->
+                OwnerDetailLink(
+                    icon = Icons.Outlined.Groups,
+                    title = lottery.name,
+                    subtitle = "View Lottery and Waitlist details",
+                    onClick = {
+                        onLotteryClick(lottery.id)
+                    }
+                )
+
+                TextButton(
+                    onClick = {
+                        onEditLotteryClick(lottery.id)
+                    }
+                ) {
+                    Text("Edit Lottery")
+                }
+            }
+        }
         HorizontalDivider(color = CardBorder)
 
         // Reservations
