@@ -55,6 +55,41 @@ class MessageRepository {
     }
 
     /**
+     * Loads the messages one user sent about a reservation.
+     *
+     * Firestore only lets a user read messages they sent or received, so a
+     * chat is loaded as two queries, this one and listReceived.
+     *
+     * @param reservationId the Firestore document id of the reservation
+     * @param uid the uid of the sender
+     * @return the messages sent by uid about that reservation
+     */
+    suspend fun listSent(reservationId: String, uid: String): List<Message> {
+        return listWhere(reservationId, "fromUserId", uid)
+    }
+
+    /**
+     * Loads the messages one user received about a reservation.
+     *
+     * @param reservationId the Firestore document id of the reservation
+     * @param uid the uid of the receiver
+     * @return the messages sent to uid about that reservation
+     */
+    suspend fun listReceived(reservationId: String, uid: String): List<Message> {
+        return listWhere(reservationId, "toUserId", uid)
+    }
+
+    private suspend fun listWhere(reservationId: String, field: String, uid: String): List<Message> {
+        val snapshot = messages
+            .whereEqualTo("reservationId", reservationId)
+            .whereEqualTo(field, uid)
+            .get().await()
+        return snapshot.documents.mapNotNull { doc ->
+            doc.toObject(Message::class.java)?.also { it.id = doc.id }
+        }
+    }
+
+    /**
      * Loads every message, newest first, for the admin log.
      *
      * @return all messages in the collection

@@ -1,7 +1,12 @@
 package com.turing.campsite.ui.viewmodel
 
+import com.google.firebase.Timestamp
 import com.turing.campsite.data.model.Message
+import com.turing.campsite.data.model.Reservation
+import com.turing.campsite.data.repository.CampsiteRepository
 import com.turing.campsite.data.repository.MessageRepository
+import com.turing.campsite.data.repository.ReservationRepository
+import com.turing.campsite.data.repository.UserRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -13,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
@@ -22,6 +28,7 @@ import org.mockito.Mockito.verify
 class MessageViewModelTest {
 
     private lateinit var repository: MessageRepository
+    private lateinit var reservationRepository: ReservationRepository
     private lateinit var viewModel: MessageViewModel
     private lateinit var question: Message
     private lateinit var answer: Message
@@ -31,7 +38,13 @@ class MessageViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher()) // run background calls right away
         repository = mock(MessageRepository::class.java)
-        viewModel = MessageViewModel(repository)
+        reservationRepository = mock(ReservationRepository::class.java)
+        viewModel = MessageViewModel(
+            repository,
+            reservationRepository,
+            mock(UserRepository::class.java),
+            mock(CampsiteRepository::class.java)
+        )
         question = Message(id = "m1", reservationId = "r1", fromUserId = "u1", body = "Is there parking?")
         answer = Message(id = "m2", reservationId = "r1", fromUserId = "owner1", body = "Yes, two spots.")
     }
@@ -80,5 +93,36 @@ class MessageViewModelTest {
         verify(repository).add(answer)
         assertEquals(2, viewModel.messages.size) // 1 loaded + 1 sent
         assertEquals(answer, viewModel.messages.last())
+    }
+
+    @Test
+    fun openChat_asEntrant_mergesSentAndReceivedInOrder() = runBlocking<Unit> {
+        val reservation = Reservation(id = "r1", entrantId = "u1", ownerId = "owner1")
+        question.createdAt = Timestamp(100, 0)
+        answer.createdAt = Timestamp(200, 0)
+        doReturn(reservation).`when`(reservationRepository).get("r1")
+        doReturn(listOf(question)).`when`(repository).listSent("r1", "u1")
+        doReturn(listOf(answer, question)).`when`(repository).listReceived("r1", "u1")
+
+        viewModel.openChat("r1", "u1")
+
+        assertEquals("owner1", viewModel.otherUserId)
+        assertEquals(listOf(question, answer), viewModel.messages) // oldest first, no repeats
+    }
+
+    @Test
+    fun reply_afterOpenChat_sentToOwner() = runBlocking<Unit> {
+        doReturn(Reservation(id = "r1", entrantId = "u1", ownerId = "owner1"))
+            .`when`(reservationRepository).get("r1")
+        doReturn(emptyList<Message>()).`when`(repository).listSent("r1", "u1")
+        doReturn(emptyList<Message>()).`when`(repository).listReceived("r1", "u1")
+        viewModel.openChat("r1", "u1")
+
+        viewModel.reply("u1", "What time is check in?")
+
+        val captor = ArgumentCaptor.forClass(Message::class.java)
+        verify(repository).add(captor.capture() ?: Message())
+        assertEquals("owner1", captor.value.toUserId)
+        assertEquals("r1", captor.value.reservationId)
     }
 }

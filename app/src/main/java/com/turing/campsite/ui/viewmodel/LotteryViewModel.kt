@@ -69,6 +69,12 @@ class LotteryViewModel(
         }
     }
 
+    fun loadForOwner(ownerId: String) {
+        launchCall {
+            ownerLot = repository.listByOwner(ownerId)
+        }
+    }
+
     /** Load the linked lottery and, for entrant screens, the user's waitlist membership. */
     fun selectWithCampID(campsiteId: String, entrantId: String? = null) {
         selectedLottery = null
