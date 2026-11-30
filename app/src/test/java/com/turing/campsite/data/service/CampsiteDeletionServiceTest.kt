@@ -98,6 +98,20 @@ class CampsiteDeletionServiceTest {
         verifyNoInteractions(lotteries, reservations, messages, notifier)
     }
 
+    @Test fun survivingLottery_isReconciledBeforeCampsiteDocumentIsDeleted() = runBlocking<Unit> {
+        doReturn(plan).`when`(campsites).beginDeletion("site")
+        doReturn(CampsiteLotteryRemoval.RETAINED).`when`(lotteries).removeCampsite("lottery", "site")
+
+        assertEquals(CampsiteDeletionResult.Deleted, service.delete("site"))
+
+        val order = inOrder(lotteries, notifier, campsites)
+        order.verify(lotteries).removeCampsite("lottery", "site")
+        order.verify(notifier).notify(campsite, plan.recipientIds, "owner")
+        order.verify(campsites).delete("site")
+        verify(lotteries, never()).deleteEntries("lottery")
+        verify(lotteries, never()).deleteForCampsiteRemoval("lottery", "site")
+    }
+
     @Test fun interruptedDetach_retryUsesSavedLotteryIdsAndRecipients() = runBlocking<Unit> {
         doReturn(listOf(lottery.copy(campsiteIds = listOf("site", "other-site"))))
             .`when`(lotteries).listByCampsiteForDeletion("site")

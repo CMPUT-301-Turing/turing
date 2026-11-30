@@ -50,15 +50,26 @@ service cloud.firestore {
       let removed = resource.data.get(field, []).removeAll(request.resource.data.get(field, []));
       return only([field]) && planned(removed[0].entrantId, 'lotteryIds', id);
     }
-    function campsiteLotteryCleanup() {
+    function campsiteLotteryCleanup(id) {
       let before = sites(resource.data);
       let after = sites(request.resource.data);
       let added = gates(request.resource.data).removeAll(gates(resource.data));
       let removed = before.removeAll(after);
       return (only(['removingCampsiteIds']) && added.size() == 1 && added[0] in before
           && (admin() || owns(added[0])) && 'deletion' in site(added[0]))
-        || (only(['campsiteID', 'removingCampsiteIds']) && removed.size() == 1
-          && after.size() > 0 && removed[0] in gates(resource.data) && campsiteCleanup(removed[0]));
+        || (only(['campsiteID', 'removingCampsiteIds', 'ownerId', 'ownerList']) && removed.size() == 1
+          && after.size() > 0 && after == before.removeAll(removed)
+          && removed[0] in gates(resource.data) && campsiteCleanup(removed[0])
+          && gates(request.resource.data) == gates(resource.data).removeAll(removed)
+          && request.resource.data.ownerList is list
+          && request.resource.data.ownerList.toSet().size() == request.resource.data.ownerList.size()
+          && request.resource.data.ownerList.toSet().hasOnly(resource.data.get('ownerList', []).concat([resource.data.ownerId]))
+          && (request.resource.data.ownerId == resource.data.ownerId
+            || request.resource.data.ownerId in resource.data.get('ownerList', []))
+          && (unblocked(request.resource.data.ownerId)
+            || (request.resource.data.ownerId == resource.data.ownerId
+              && planned(resource.data.ownerId, 'lotteryIds', id)))
+          && !(request.resource.data.ownerId in request.resource.data.ownerList));
     }
     function reservationSite(id) {
       return get(/databases/$(database)/documents/reservations/$(id)).data.campsiteId;
@@ -120,7 +131,7 @@ service cloud.firestore {
         || (active() && (self(resource.data.ownerId) || admin()) && unblocked(resource.data.ownerId)
           && request.resource.data.ownerId == resource.data.ownerId
           && gates(resource.data) == [] && gates(request.resource.data) == [])
-        || campsiteLotteryCleanup() || ownershipCleanup(id)
+        || campsiteLotteryCleanup(id) || ownershipCleanup(id)
         || entrantCleanup('waitlist', id) || entrantCleanup('lotteryList', id));
       allow delete: if soleCleanup(resource.data) || emptyCleanup(resource.data);
       match /entries/{entrantId} {

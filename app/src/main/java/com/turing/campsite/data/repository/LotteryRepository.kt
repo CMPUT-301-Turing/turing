@@ -163,9 +163,39 @@ class LotteryRepository {
                     // Keep the last link and gate until entries are explicitly deleted.
                     CampsiteLotteryRemoval.DELETE_LOTTERY
                 } else {
+                    val firestore = FirebaseFirestore.getInstance()
+                    val survivingOwners = remaining.map { id ->
+                        val site = tx.get(firestore.collection("campsites").document(id))
+                        check(site.exists()) { "Surviving campsite $id is missing; retry after related cleanup" }
+                        val owner = site.getString("ownerId")
+                        check(!owner.isNullOrBlank()) { "Surviving campsite $id has no owner" }
+                        owner
+                    }.distinct()
+                    val deletionStates = survivingOwners.associateWith { owner ->
+                        tx.get(firestore.collection("deletedUsers").document(owner))
+                    }
+                    val activeOwners = survivingOwners.filterNot { deletionStates.getValue(it).exists() }
+                    val previousOwner = snapshot.getString("ownerId")
+                    val knownOwners = (snapshot.get("ownerList") as? List<*> ?: emptyList<Any>()) + listOfNotNull(previousOwner)
+                    check(activeOwners.all { it in knownOwners }) {
+                        "Lottery ownership metadata is incomplete; refresh its owners before retrying deletion"
+                    }
+                    // Profile cleanup already removed deleting co-owners: do not add them back.
+                    // Keep an active organizer, or choose the first active surviving site owner.
+                    val organizer = if (previousOwner in activeOwners) previousOwner else activeOwners.firstOrNull()
+                        ?: previousOwner?.takeIf { owner ->
+                            // An all-owned-sites profile cascade removes sites one at a time.
+                            // Retain its blocked organizer until the last-site deletion path runs.
+                            val state = deletionStates[owner]
+                            state?.getString("status") == "DELETING" && state.getBoolean("planCaptured") == true &&
+                                (state.get("lotteryIds") as? List<*>)?.contains(lotteryId) == true
+                        }
+                    check(organizer != null) { "No available surviving organizer; retry after related account cleanup" }
                     tx.update(ref, mapOf(
                         "campsiteID" to remaining,
-                        "removingCampsiteIds" to locked.filterNot { it == campsiteId }
+                        "removingCampsiteIds" to locked.filterNot { it == campsiteId },
+                        "ownerId" to organizer,
+                        "ownerList" to activeOwners.filterNot { it == organizer }
                     ))
                     CampsiteLotteryRemoval.RETAINED
                 }
