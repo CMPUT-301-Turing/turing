@@ -1,5 +1,8 @@
 package com.turing.campsite.ui.screens.admin
 
+import com.turing.campsite.data.model.Message
+import com.turing.campsite.data.model.Reservation
+import com.turing.campsite.ui.viewmodel.MessageLog
 import org.junit.Rule
 import org.junit.Test
 import androidx.compose.ui.test.assertIsDisplayed
@@ -32,7 +35,6 @@ class AdminConversationHistoryScreenTest {
 
         composeTestRule.setContent {
 
-            // sample messages are used, so the normal screen shows
             AdminConversationHistoryScreen(
                 onBackClick = { clicked = true }
             )
@@ -62,5 +64,50 @@ class AdminConversationHistoryScreenTest {
 
         // check error text
         composeTestRule.onNodeWithText("Conversation not found.").assertIsDisplayed()
+    }
+
+    @Test
+    fun loading_doesNotShowNotFound() {
+        composeTestRule.setContent {
+            AdminConversationHistoryScreen(onBackClick = {}, isLoading = true)
+        }
+        composeTestRule.onNodeWithText("Loading conversation…").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Conversation not found.").assertDoesNotExist()
+    }
+
+    @Test
+    fun missingMetadata_doesNotAttributeMessageToEntrant() {
+        composeTestRule.setContent {
+            AdminConversationHistoryScreen(
+                messages = listOf(Message(id = "m1", fromUserId = "owner1", body = "Hello")),
+                onBackClick = {}
+            )
+        }
+        composeTestRule.onNodeWithText("Unknown sender").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Entrant · Unknown").assertDoesNotExist()
+    }
+
+    @Test
+    fun unexpectedSender_doesNotImpersonateEntrant() {
+        val message = Message(id = "m1", fromUserId = "someoneElse", body = "Hello")
+        composeTestRule.setContent {
+            AdminConversationHistoryScreen(
+                messages = listOf(message), onBackClick = {},
+                log = MessageLog(Reservation(ownerId = "owner", entrantId = "entrant"),
+                    "Owner", "Entrant", "Campsite", message, 1)
+            )
+        }
+        composeTestRule.onNodeWithText("Unknown sender").assertIsDisplayed()
+    }
+
+    @Test
+    fun failure_showsRetryInsteadOfNotFound() {
+        var retried = false
+        composeTestRule.setContent {
+            AdminConversationHistoryScreen(onBackClick = {}, errorMessage = "offline", onRetry = { retried = true })
+        }
+        composeTestRule.onNodeWithText("Conversation not found.").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Retry").performClick()
+        assertTrue(retried)
     }
 }
