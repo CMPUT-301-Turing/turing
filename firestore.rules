@@ -94,10 +94,13 @@ service cloud.firestore {
     }
 
     match /notifications/{id} {
-      allow read: if (signedIn() && resource.data.toUserId == request.auth.uid) || isAdmin();
+      allow read: if (signedIn() && (resource.data.toUserId == request.auth.uid
+          || resource.data.fromUserId == request.auth.uid)) || isAdmin();
 
 
-      allow create: if request.resource.data.fromUserId == request.auth.uid && signedIn();
+      // fromUserId "" is a system notice the app sends to the signed-in user
+      allow create: if signedIn() && (request.resource.data.fromUserId == request.auth.uid
+          || (request.resource.data.fromUserId == '' && request.resource.data.toUserId == request.auth.uid));
 
       allow update: if signedIn() && resource.data.toUserId == request.auth.uid;
     }
