@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -38,8 +37,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.turing.campsite.ui.components.CampsiteCover
+import com.turing.campsite.ui.components.CampsiteInformationCard
+import com.turing.campsite.ui.components.CampsitePoliciesCard
+import com.turing.campsite.ui.components.CampsiteReviewsSection
+import com.turing.campsite.ui.components.CampsiteDetailCard
 import com.turing.campsite.PrimaryColor
 
+import com.turing.campsite.data.model.Review
 import com.turing.campsite.data.model.Campsite
 import com.turing.campsite.data.model.Lottery
 import com.turing.campsite.ui.viewmodel.CampsiteViewModel
@@ -89,7 +94,8 @@ fun OwnerCampsiteFullDetailScreen(
         onQRCodeClick = onQRCodeClick,
         onEditLotteryClick = onEditLotteryClick,
         onLotteryClick = onLotteryClick,
-        onReservationsClick = onReservationsClick
+        onReservationsClick = onReservationsClick,
+        reviews = campsiteViewModel.reviews
     )
 }
 
@@ -107,9 +113,10 @@ fun OwnerCampsiteFullDetailScreen(
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
     onQRCodeClick: () -> Unit,
-    onEditLotteryClick: (String) -> Unit,
-    onLotteryClick: (String) -> Unit,
-    onReservationsClick: () -> Unit
+    onEditLotteryClick: () -> Unit,
+    onLotteryClick: () -> Unit,
+    onReservationsClick: () -> Unit,
+    reviews: List<Review> = emptyList()
 ) {
     Column(
         modifier = Modifier
@@ -157,7 +164,7 @@ fun OwnerCampsiteFullDetailScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
-                CampsiteHeroSection(campsite.name, campsite.location)
+                CampsiteCover(campsite.name, campsite.location, campsite.imageUrl)
 
                 Column(
                     modifier = Modifier.padding(
@@ -188,13 +195,23 @@ fun OwnerCampsiteFullDetailScreen(
 
                     BookedDatesSection()
 
-                    CampsiteDetailsSection(
+                    CampsiteInformationCard(
                         campsite.maxOccupancy,
                         campsite.description,
                         campsite.tags
                     )
 
-                    CampsiteRulesSection(campsite.rulesText)
+                    CampsiteReviewsSection(
+                        rating = "%.2f".format(campsite.ratingAverage),
+                        reviewCount = campsite.ratingCount,
+                        reviews = reviews
+                    )
+
+                    CampsitePoliciesCard(
+                        rulesText = campsite.rulesText,
+                        cancellationPolicy = campsite.cancellationPolicy,
+                        confirmationRequired = campsite.confirmationRequired
+                    )
 
                     CampsiteViewSection(
                         lotteries = lotteries,
@@ -205,73 +222,6 @@ fun OwnerCampsiteFullDetailScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
                 }
-            }
-        }
-    }
-}
-
-/**
- * Campsite cover image and title.
- *
- * A gradient is used until campsite photographs
- * are loaded from storage.
- */
-@Composable
-private fun CampsiteHeroSection(name: String,
-                                location: String
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF829A7A),
-                        Color(0xFF59765A),
-                        Color(0xFF243B30)
-                    )
-                )
-            )
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Terrain,
-            contentDescription = null,
-            modifier = Modifier
-                .size(72.dp)
-                .align(Alignment.Center),
-            tint = Color.White.copy(alpha = 0.45f)
-        )
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Text(
-                text = name,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Place,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = Color.White
-                )
-
-                Text(
-                    text = location,
-                    fontSize = 12.sp,
-                    color = Color.White
-                )
             }
         }
     }
@@ -314,27 +264,6 @@ private fun CampsiteAction(
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             color = PrimaryColor
-        )
-    }
-}
-
-/**
- * Common card layout for campsite detail sections.
- */
-@Composable
-private fun CampsiteDetailCard(
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = CardBackground,
-        border = BorderStroke(1.dp, CardBorder)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content
         )
     }
 }
@@ -479,230 +408,6 @@ private fun BookedDatesSection() {
             text = "23–25 & 30–31 October are reserved.",
             fontSize = 11.sp,
             color = PrimaryColor
-        )
-    }
-}
-
-/**
- * Campsite occupancy, description, and tags.
- */
-@Composable
-private fun CampsiteDetailsSection(maxOccupancy: Int,
-                                   description: String,
-                                   tags: List<String>) {
-    CampsiteDetailCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Campsite Details",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = PrimaryColor
-            )
-
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = ChipBackground
-            ) {
-                Text(
-                    text = "Active",
-                    modifier = Modifier.padding(
-                        horizontal = 10.dp,
-                        vertical = 5.dp
-                    ),
-                    fontSize = 11.sp,
-                    color = PrimaryColor
-                )
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(
-                        ChipBackground,
-                        RoundedCornerShape(9.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Groups,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                    tint = PrimaryColor
-                )
-            }
-
-            Column {
-                Text(
-                    text = "Maximum Occupancy",
-                    fontSize = 11.sp,
-                    color = SecondaryText
-                )
-
-                Text(
-                    text = "$maxOccupancy people",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = PrimaryColor
-                )
-            }
-        }
-
-        HorizontalDivider(color = CardBorder)
-
-        Text(
-            text = "Amenities / Description",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = PrimaryColor
-        )
-
-        Text(
-            text = description,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            color = PrimaryColor
-        )
-
-        Text(
-            text = "Tags",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = PrimaryColor
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            tags.forEach { tag ->
-                CampsiteTag(tag)
-            }
-        }
-    }
-}
-
-/**
- * Small label for campsite tags.
- */
-@Composable
-private fun CampsiteTag(label: String) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = ChipBackground
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(
-                horizontal = 10.dp,
-                vertical = 5.dp
-            ),
-            fontSize = 10.sp,
-            color = PrimaryColor
-        )
-    }
-}
-
-/**
- * Displays the campsite's rules and policies.
- */
-@Composable
-private fun CampsiteRulesSection(rulesText: String) {
-    CampsiteDetailCard {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Shield,
-                contentDescription = null,
-                modifier = Modifier.size(19.dp),
-                tint = PrimaryColor
-            )
-
-            Text(
-                text = "Rules & Policies",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = PrimaryColor
-            )
-        }
-
-        Text(
-            text = "Campsite Rules",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = PrimaryColor
-        )
-
-        Text(
-            text = rulesText,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            color = PrimaryColor
-        )
-
-        HorizontalDivider(color = CardBorder)
-
-        Text(
-            text = "Cancellation Policy",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = PrimaryColor
-        )
-
-        Text(
-            text = "Cancellations made more than 7 days before arrival " +
-                    "receive a full refund. Cancellations made within " +
-                    "7 days receive a 50% refund. No refunds are issued " +
-                    "for same-day cancellations.",
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            color = PrimaryColor
-        )
-
-        HorizontalDivider(color = CardBorder)
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Require entrant confirmation",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = PrimaryColor
-            )
-
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = PrimaryColor
-            ) {
-                Text(
-                    text = "ON",
-                    modifier = Modifier.padding(
-                        horizontal = 10.dp,
-                        vertical = 5.dp
-                    ),
-                    fontSize = 10.sp,
-                    color = Color.White
-                )
-            }
-        }
-
-        Text(
-            text = "Entrants must confirm they have read these rules before reserving.",
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = SecondaryText
         )
     }
 }

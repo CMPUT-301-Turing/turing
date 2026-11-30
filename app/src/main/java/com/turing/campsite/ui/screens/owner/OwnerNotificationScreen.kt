@@ -29,11 +29,7 @@ import androidx.compose.foundation.BorderStroke
 import com.turing.campsite.PrimaryColor
 import com.turing.campsite.ui.components.NotificationCard
 import com.turing.campsite.data.model.Notification
-import com.turing.campsite.data.model.NotificationType
 import com.turing.campsite.data.model.Lottery
-import com.google.firebase.Timestamp
-
-import java.util.Date
 
 
 private val PageBackground = Color(0xFFF6F4ED)
@@ -43,56 +39,6 @@ private val SecondaryText = Color(0xFF7A8079)
 
 
 /**
- * Temporary history of notifications sent by the owner.
- */
-private val sampleNotifications = listOf(
-    Notification(
-        id = "notification-1",
-        title = "Registration reminder",
-        body = "Registration closes 14 Nov at 23:59 GMT. There's still time to update your entry.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 86400000)),
-        type = NotificationType.OWNER_MESSAGE,
-        read = false
-    ),
-    Notification(
-        id = "notification-2",
-        title = "Your November stay",
-        body = "Planning ahead? The booking period for this lottery is 16–23 Nov 2026.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 172800000)),
-        type = NotificationType.OWNER_MESSAGE,
-        read = false
-    ),
-    Notification(
-        id = "notification-3",
-        title = "How the draw works",
-        body = "The automatic draw is on 15 Nov at 00:00 GMT, with 10 winners across both campsites.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 259200000)),
-        type = NotificationType.OWNER_MESSAGE,
-        read = false
-    ),
-    Notification(
-        id = "notification-4",
-        title = "The waitlist is open",
-        body = "Welcome to our November lottery. Registration is open until 14 Nov 2026.",
-        createdAt = Timestamp(Date(System.currentTimeMillis() - 345600000)),
-        type = NotificationType.OWNER_MESSAGE,
-        read = false
-    )
-)
-
-/**
- * Temporary lottery option for notification creation.
- */
-private val sampleLotteries = listOf(
-    Lottery(
-        id = "november-lottery",
-        campsiteID = listOf("Pinewoods"),
-        winnerCount = 12,
-        status = "open"
-    )
-)
-
-/**
  * Displays the owner's sent notification history.
  *
  * The floating action button opens a notification
@@ -100,9 +46,13 @@ private val sampleLotteries = listOf(
  */
 @Composable
 fun OwnerNotificationScreen(
+    notifications: List<Notification> = emptyList(),
+    lotteries: List<Lottery> = emptyList(),
+    waitlistSize: Int = 0,
+    onLotterySelected: (Lottery) -> Unit = {},
+    onSend: (Lottery, String) -> Unit = {_, _ -> },
     onBackClick: () -> Unit
 ) {
-    TODO("noot noot")
     var showNewNotificationSheet by rememberSaveable {
         mutableStateOf(false)
     }
@@ -146,18 +96,6 @@ fun OwnerNotificationScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // Notification history description
-            Text(
-                text = "As of 10 Nov 2026",
-                fontSize = 12.sp,
-                color = SecondaryText
-            )
-
-            Text(
-                text = "Sample sent history · November lottery",
-                fontSize = 12.sp,
-                color = SecondaryText
-            )
 
             Spacer(modifier = Modifier.height(22.dp))
 
@@ -175,7 +113,7 @@ fun OwnerNotificationScreen(
                 )
 
                 Text(
-                    text = "${sampleNotifications.size} sent",
+                    text = "${notifications.size} sent",
                     fontSize = 12.sp,
                     color = SecondaryText
                 )
@@ -190,7 +128,7 @@ fun OwnerNotificationScreen(
                 contentPadding = PaddingValues(bottom = 90.dp)
             ) {
                 items(
-                    items = sampleNotifications,
+                    items = notifications,
                     key = { it.id }
                 ) { notification ->
                     NotificationCard(
@@ -224,6 +162,10 @@ fun OwnerNotificationScreen(
     // Notification composer bottom sheet
     if (showNewNotificationSheet) {
         NewNotificationSheet(
+            lotteries = lotteries,
+            waitlistSize = waitlistSize,
+            onLotterySelected = onLotterySelected,
+            onSend = onSend,
             onDismissRequest = {
                 showNewNotificationSheet = false
             }
@@ -235,17 +177,19 @@ fun OwnerNotificationScreen(
  * Bottom sheet for composing a notification to
  * entrants in a selected campsite lottery.
  *
- * Lottery data is temporary. Sending notifications
- * is not implemented yet.
+ * Sends the message to everyone on the chosen lottery's waitlist.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewNotificationSheet(
+    lotteries: List<Lottery>,
+    waitlistSize: Int,
+    onLotterySelected: (Lottery) -> Unit,
+    onSend: (Lottery, String) -> Unit,
     onDismissRequest: () -> Unit
 ) {
-    TODO("Noot Noot")
     var selectedLottery by remember {
-        mutableStateOf(sampleLotteries.first())
+        mutableStateOf<Lottery?>(null)
     }
 
     var lotteryDropdownExpanded by remember {
@@ -253,14 +197,7 @@ private fun NewNotificationSheet(
     }
 
     var message by rememberSaveable {
-        mutableStateOf(
-            "A quick reminder: registration closes on 14 Nov at 23:59 GMT. " +
-                    "The automatic draw takes place on 15 Nov at 00:00 GMT. Good luck!"
-        )
-    }
-
-    var sendAttempted by remember {
-        mutableStateOf(false)
+        mutableStateOf("")
     }
 
     val sheetState = rememberModalBottomSheetState(
@@ -310,12 +247,6 @@ private fun NewNotificationSheet(
                 }
             }
 
-            Text(
-                text = "Unsent draft · Sample snapshot, 10 Nov 2026",
-                fontSize = 11.sp,
-                color = SecondaryText
-            )
-
             // Lottery selection
             Text(
                 text = "Campsite lottery waitlist",
@@ -352,17 +283,11 @@ private fun NewNotificationSheet(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            //Text(
-                               // text = selectedLottery.campsiteID,
-                               // fontSize = 12.sp,
-                               // fontWeight = FontWeight.Medium,
-                               // color = PrimaryColor
-                            //)
-
                             Text(
-                                text = "November 2026 · Combined lottery",
-                                fontSize = 11.sp,
-                                color = SecondaryText
+                                text = selectedLottery?.name ?: "Choose a lottery",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = PrimaryColor
                             )
                         }
 
@@ -375,32 +300,25 @@ private fun NewNotificationSheet(
                     }
                 }
 
-                // Temporary lottery dropdown
+                // Owner's lotteries
                 DropdownMenu(
                     expanded = lotteryDropdownExpanded,
                     onDismissRequest = {
                         lotteryDropdownExpanded = false
                     }
                 ) {
-                    sampleLotteries.forEach { lottery ->
+                    lotteries.forEach { lottery ->
                         DropdownMenuItem(
                             text = {
-                                Column {
-                                    //Text(
-                                        //text = lottery.campsiteID,
-                                       // fontSize = 12.sp,
-                                       // color = PrimaryColor
-                                   // )
-
-                                    Text(
-                                        text = "November 2026 · Combined lottery",
-                                        fontSize = 11.sp,
-                                        color = SecondaryText
-                                    )
-                                }
+                                Text(
+                                    text = lottery.name,
+                                    fontSize = 12.sp,
+                                    color = PrimaryColor
+                                )
                             },
                             onClick = {
                                 selectedLottery = lottery
+                                onLotterySelected(lottery)
                                 lotteryDropdownExpanded = false
                             }
                         )
@@ -409,8 +327,7 @@ private fun NewNotificationSheet(
             }
 
             Text(
-                text = "Send goes to all ${selectedLottery.winnerCount} " +
-                        "waitlist entrants in this combined lottery.",
+                text = "Send goes to all $waitlistSize entrants on this waitlist.",
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = SecondaryText
@@ -430,7 +347,6 @@ private fun NewNotificationSheet(
                 value = message,
                 onValueChange = {
                     message = it
-                    sendAttempted = false
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -459,12 +375,12 @@ private fun NewNotificationSheet(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // Send action (backend not implemented)
             Button(
                 onClick = {
-                    sendAttempted = true
+                    selectedLottery?.let { onSend(it, message) }
+                    onDismissRequest()
                 },
-                enabled = message.isNotBlank(),
+                enabled = message.isNotBlank() && selectedLottery != null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(46.dp),
@@ -477,14 +393,6 @@ private fun NewNotificationSheet(
                     text = "Send",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
-                )
-            }
-
-            if (sendAttempted) {
-                Text(
-                    text = "Sending notifications is not implemented yet.",
-                    fontSize = 11.sp,
-                    color = SecondaryText
                 )
             }
         }

@@ -71,6 +71,12 @@ class LotteryViewModel(
         }
     }
 
+    fun loadForOwner(ownerId: String) {
+        launchCall {
+            ownerLot = repository.listByOwner(ownerId)
+        }
+    }
+
     fun selectWithCampID(campsiteId: String) {
         launchCall {
             val lottery = repository.findLot(campsiteId)

@@ -26,7 +26,9 @@ class EntrantQRCodeScreenTest {
     fun entrantQRCodeScreen_rendersHeader() {
         composeTestRule.setContent {
 
-            EntrantQRCodeScreen()
+            EntrantQRCodeScreen(
+                onCampsiteScanned = { }
+            )
         }
 
         // check main title
@@ -43,7 +45,9 @@ class EntrantQRCodeScreenTest {
 
         composeTestRule.setContent {
 
-            EntrantQRCodeScreen()
+            EntrantQRCodeScreen(
+                onCampsiteScanned = {}
+            )
         }
 
 

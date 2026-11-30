@@ -2,6 +2,7 @@ package com.turing.campsite.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,8 +33,16 @@ private val CardBorder = Color(0xFFDFE2D8)
 private val SecondaryText = Color(0xFF7A8079)
 private val CancelledColor = Color(0xFFB45345)
 
+/**
+ * Card for one of the entrant's reservations.
+ *
+ * @param onMessageClick opens the chat with the owner, or null to hide the button
+ */
 @Composable
-fun ReservationCard(reservation: Reservation) {
+fun ReservationCard(
+    reservation: Reservation,
+    onMessageClick: (() -> Unit)? = null
+) {
     val statusText = when (reservation.status) {
         ReservationStatus.ACTIVE -> "Confirmed"
         ReservationStatus.COMPLETED -> "Past"
@@ -180,6 +189,15 @@ fun ReservationCard(reservation: Reservation) {
                             )
                         }
                     }
+
+                    // Only shown when the reservation has an owner to message
+                    if (onMessageClick != null && reservation.ownerId.isNotBlank()) {
+                        ReservationAction(
+                            text = "Message owner",
+                            filled = false,
+                            onClick = onMessageClick
+                        )
+                    }
                 }
 
                 ReservationStatus.COMPLETED,
@@ -222,12 +240,14 @@ fun ReservationCard(reservation: Reservation) {
 @Composable
 private fun ReservationAction(
     text: String,
-    filled: Boolean
+    filled: Boolean,
+    onClick: (() -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(36.dp),
+            .height(36.dp)
+            .clickable(enabled = onClick != null) { onClick?.invoke() },
         shape = RoundedCornerShape(7.dp),
         color = if (filled) PrimaryColor else CardBackground,
         border = if (filled) null else BorderStroke(1.dp, CardBorder)

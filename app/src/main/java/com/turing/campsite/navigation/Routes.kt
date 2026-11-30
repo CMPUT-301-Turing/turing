@@ -22,6 +22,7 @@ object Routes {
     const val ADMIN_HOME = "AdminHome"
     const val ADMIN_PROFILE = "AdminProfile"
     const val ADMIN_BROWSE_PROFILE = "AdminBrowseProfile"
+    const val ADMIN_CAMPSITE_DETAILS = "AdminCampsiteDetails"
     const val ADMIN_BROWSE_CAMPSITE = "AdminBrowseCampsite"
     const val ADMIN_MESSAGE_LOG = "AdminMessageLog"
     const val ADMIN_BROWSE_IMAGE = "AdminBrowseImage"
@@ -37,6 +38,7 @@ object Routes {
     const val ENTRANT_NOTIFICATION = "EntrantNotification"
     const val ENTRANT_ACCEPT_RESERVATION = "EntrantAcceptReservation"
     const val ENTRANT_CAMPSITE_DETAILS = "EntrantCampsiteDetails"
+    const val ENTRANT_MESSAGE = "EntrantMessage"
 
     // Campsite Owner
     const val OWNER_HOME = "OwnerHome"

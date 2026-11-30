@@ -233,66 +233,73 @@ class CampsiteRepositoryTest : FirestoreTestFixture("campsites") {
         assertEquals("review", value.id)
     }
 
+    /** Execute the transaction callback against mocks; emulator checks verify actual atomicity. */
+    private fun reviewTransaction(count: Long = 0, average: Double = 0.0): Transaction {
+        val transaction = mock(Transaction::class.java)
+        val site = mock(DocumentSnapshot::class.java)
+        doReturn(true).`when`(site).exists()
+        doReturn(count).`when`(site).getLong("ratingCount")
+        doReturn(average).`when`(site).getDouble("ratingAverage")
+        doReturn(site).`when`(transaction).get(doc)
+        doAnswer { invocation ->
+            val body = invocation.getArgument<Transaction.Function<Unit>>(0)
+            try { completed(body.apply(transaction)) }
+            catch (failure: Exception) { failed<Unit>(failure) }
+        }.`when`(db).runTransaction<Unit>(any())
+        return transaction
+    }
+
     @Test fun addReviewSavesReviewThenUpdatesAverageAndCount() = runBlocking<Unit> {
         val reviews = reviews()
-        val reviewDoc = mock(DocumentReference::class.java)
-        val newReview = Review(rating = 5)
-        doReturn(reviewDoc).`when`(reviews).document()
-        doReturn("new-review").`when`(reviewDoc).id
-        doReturn(completed<Void?>(null)).`when`(reviewDoc).set(newReview)
-        doReturn(completed(snapshot(
-            row(Review::class.java, Review(rating = 2), "old-review"),
-            row(Review::class.java, Review(rating = 5), "new-review")
-        ))).`when`(reviews).get()
-        doReturn(completed<Void?>(null)).`when`(doc).update("ratingAverage", 3.5, "ratingCount", 2)
-        CampsiteRepository().addReview("id", newReview)
-        assertEquals("new-review", newReview.id)
-        val order = inOrder(reviewDoc, reviews, doc)
-        order.verify(reviewDoc).set(newReview)
-        order.verify(reviews).get()
-        order.verify(doc).update("ratingAverage", 3.5, "ratingCount", 2)
-    }
-
-    @Test fun failedReviewWriteDoesNotReadOrUpdateRatings() = runBlocking<Unit> {
-        val reviews = reviews()
-        val reviewDoc = mock(DocumentReference::class.java)
-        val value = Review(rating = 4)
-        val failure = IllegalStateException("review failed")
-        doReturn(reviewDoc).`when`(reviews).document()
-        doReturn("review").`when`(reviewDoc).id
-        doReturn(failed<Void>(failure)).`when`(reviewDoc).set(value)
-        try { CampsiteRepository().addReview("id", value); fail("Expected write failure") }
-        catch (actual: IllegalStateException) { assertSame(failure, actual) }
-        verify(reviews, never()).get()
-        verify(doc, atLeastOnce()).collection("reviews")
-        verifyNoMoreInteractions(doc)
-    }
-
-    @Test fun failedReviewReadDoesNotUpdateRatings() = runBlocking<Unit> {
-        val reviews = reviews()
         val reviewDoc = generatedDocument("new-review")
+        val review = Review(rating = 5)
         doReturn(reviewDoc).`when`(reviews).document()
-        val failure = IllegalStateException("review read failed")
-        doReturn(failed<QuerySnapshot>(failure)).`when`(reviews).get()
-        try { CampsiteRepository().addReview("id", Review(rating = 4)); fail("Expected review read failure") }
-        catch (actual: IllegalStateException) { assertSame(failure, actual) }
-        verify(reviewDoc).set(anyPayload())
-        verify(doc, atLeastOnce()).collection("reviews")
-        verifyNoMoreInteractions(doc)
+        val tx = reviewTransaction(count = 1, average = 2.0)
+
+        CampsiteRepository().addReview("id", review)
+
+        assertEquals("new-review", review.id)
+        verify(tx).set(reviewDoc, review)
+        verify(tx).update(doc, mapOf("ratingAverage" to 3.5, "ratingCount" to 2L, "ratingReviewId" to "new-review"))
     }
 
-    @Test fun firstReviewAggregateExcludesUnmappedRows() = runBlocking<Unit> {
+    @Test fun failedReviewWriteDoesNotUpdateRatings() = runBlocking<Unit> {
         val reviews = reviews()
-        val reviewDoc = generatedDocument("new-review")
+        val reviewDoc = generatedDocument("review")
         val review = Review(rating = 4)
         doReturn(reviewDoc).`when`(reviews).document()
-        doReturn(completed(snapshot(
-            row(Review::class.java, null, "unmapped"),
-            row(Review::class.java, review, "new-review")
-        ))).`when`(reviews).get()
-        doReturn(completed<Void?>(null)).`when`(doc).update("ratingAverage", 4.0, "ratingCount", 1)
-        CampsiteRepository().addReview("id", review)
-        verify(doc).update("ratingAverage", 4.0, "ratingCount", 1)
+        val tx = reviewTransaction()
+        val failure = IllegalStateException("review failed")
+        doThrow(failure).`when`(tx).set(reviewDoc, review)
+
+        try { CampsiteRepository().addReview("id", review); fail("Expected write failure") }
+        catch (actual: IllegalStateException) { assertSame(failure, actual) }
+        verify(tx, never()).update(eq(doc), anyMap<String, Any>())
+    }
+
+    @Test fun failedCampsiteReadDoesNotWriteReviewOrRatings() = runBlocking<Unit> {
+        val reviews = reviews()
+        val reviewDoc = generatedDocument("new-review")
+        doReturn(reviewDoc).`when`(reviews).document()
+        val tx = reviewTransaction()
+        val failure = IllegalStateException("campsite read failed")
+        doThrow(failure).`when`(tx).get(doc)
+
+        try { CampsiteRepository().addReview("id", Review(rating = 4)); fail("Expected read failure") }
+        catch (actual: IllegalStateException) { assertSame(failure, actual) }
+        verify(tx, never()).set(eq(reviewDoc), anyPayload())
+        verify(tx, never()).update(eq(doc), anyMap<String, Any>())
+    }
+
+    @Test fun firstReviewSetsInitialAverageAndCount() = runBlocking<Unit> {
+        val reviews = reviews()
+        val reviewDoc = generatedDocument("new-review")
+        doReturn(reviewDoc).`when`(reviews).document()
+        val tx = reviewTransaction()
+
+        CampsiteRepository().addReview("id", Review(rating = 4))
+
+        verify(tx).update(doc, mapOf("ratingAverage" to 4.0, "ratingCount" to 1L, "ratingReviewId" to "new-review"))
     }
 
     @Test fun failedRatingUpdateReachesCaller() = runBlocking<Unit> {
@@ -300,12 +307,12 @@ class CampsiteRepositoryTest : FirestoreTestFixture("campsites") {
         val reviewDoc = generatedDocument("new-review")
         val review = Review(rating = 4)
         doReturn(reviewDoc).`when`(reviews).document()
-        doReturn(completed(snapshot(row(Review::class.java, review, "new-review")))).`when`(reviews).get()
+        val tx = reviewTransaction()
         val failure = IllegalStateException("rating update failed")
-        doReturn(failed<Void>(failure)).`when`(doc).update("ratingAverage", 4.0, "ratingCount", 1)
+        doThrow(failure).`when`(tx).update(eq(doc), anyMap<String, Any>())
+
         try { CampsiteRepository().addReview("id", review); fail("Expected aggregate failure") }
         catch (actual: IllegalStateException) { assertSame(failure, actual) }
-        verify(reviewDoc).set(review)
     }
 
     @Test fun listReviewsPropagatesFailure() = runBlocking<Unit> {

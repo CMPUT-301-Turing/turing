@@ -1,5 +1,13 @@
+/* AI Assistance Disclosure: Anthropic, Claude (Opus 5.5), 2026-11-28.
+ * Scope: Profile photo add, change and remove (US 01.08.02).
+ * References: https://developer.android.com/training/data-storage/shared/photopicker
+ *             https://firebase.google.com/docs/firestore/quotas
+ */
 package com.turing.campsite.ui.screens.shared
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -13,16 +21,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.turing.campsite.PrimaryColor
+import com.turing.campsite.ui.components.ProfilePhoto
+import com.turing.campsite.ui.components.encodeProfileImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val PageBackground = Color(0xFFF6F4ED)
 private val FieldBackground = Color(0xFFFCFBF7)
@@ -42,6 +57,8 @@ private val ErrorColor = Color(0xFFB45345)
  * @param initialPhone the saved phone number to start with
  * @param isSaving true while the save is running, disables the save button
  * @param errorMessage what went wrong when loading or saving, or null
+ * @param profileImage the saved photo as a Base64 JPEG, or empty for no photo
+ * @param onPhotoChange called with a new photo, or empty to remove it; saved right away (US 01.08.02)
  * @param onSaveClick called with the trimmed name, email and phone when they are valid
  * @param onBackClick called when back or cancel is pressed
  */
@@ -52,6 +69,8 @@ fun UserEditProfileScreen(
     initialPhone: String,
     isSaving: Boolean,
     errorMessage: String?,
+    profileImage: String = "",
+    onPhotoChange: (String) -> Unit = {},
     onSaveClick: (name: String, email: String, phone: String) -> Unit,
     onBackClick: () -> Unit
 ) {
@@ -67,6 +86,28 @@ fun UserEditProfileScreen(
     }
     var errors by remember {
         mutableStateOf(ProfileErrors())
+    }
+    var photoError by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    // Opens the system photo picker, no storage permission needed
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val image = withContext(Dispatchers.IO) { encodeProfileImage(context, uri) }
+                if (image == null) {
+                    photoError = "Could not use that photo, try another one."
+                } else {
+                    photoError = null
+                    onPhotoChange(image)
+                }
+            }
+        }
     }
 
     Column(
@@ -123,7 +164,52 @@ fun UserEditProfileScreen(
                 color = SecondaryText
             )
 
-            Spacer(modifier = Modifier.height(26.dp))
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Profile photo, changes are saved right away
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ProfilePhoto(image = profileImage, size = 72.dp)
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column {
+                    TextButton(
+                        onClick = {
+                            photoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    ) {
+                        Text(
+                            text = if (profileImage.isBlank()) "Add photo" else "Change photo",
+                            fontSize = 13.sp,
+                            color = PrimaryColor
+                        )
+                    }
+
+                    if (profileImage.isNotBlank()) {
+                        TextButton(onClick = { onPhotoChange("") }) {
+                            Text(
+                                text = "Remove photo",
+                                fontSize = 13.sp,
+                                color = ErrorColor
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (photoError != null) {
+                Text(
+                    text = photoError ?: "",
+                    fontSize = 11.sp,
+                    color = ErrorColor
+                )
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
 
             // Editable profile fields
             ProfileInput(
