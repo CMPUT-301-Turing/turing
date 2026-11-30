@@ -1,5 +1,11 @@
 package com.turing.campsite.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,21 +22,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,6 +51,7 @@ private val CardBorder = Color(0xFFDFE2D8)
 private val FieldBackground = Color(0xFFF4F2EB)
 private val ChipBackground = Color(0xFFE8EFE3)
 private val SecondaryText = Color(0xFF7A8079)
+private val ErrorColor = Color(0xFFB45345)
 
 /**
  * Determines the heading and actions shown by the form.
@@ -71,7 +78,7 @@ data class CampsiteFormData(
     val cancellationPolicy: String = "",
     val confirmationRequired: Boolean = true,
     val isActive: Boolean = true,
-    val hasPromoImage: Boolean = false
+    val image: String = ""
 )
 
 /**
@@ -165,7 +172,10 @@ fun CampsiteForm(
             )
 
             CampsiteImageSection(
-                hasImage = formData.hasPromoImage
+                image = formData.image,
+                onImageChange = {
+                    formData = formData.copy(image = it)
+                }
             )
 
             CampsiteBasicInfoSection(
@@ -286,18 +296,47 @@ private fun CampsiteFormSection(
 /**
  * Image area.
  *
- * Image upload and preview will be connected later.
- * For now, the edit screen shows a visual placeholder.
+ * Tapping the empty box or Change Image opens the photo picker. The photo is
+ * shrunk and kept in the form until the campsite is saved.
+ *
+ * @param image the photo as a Base64 JPEG, or empty for no photo
+ * @param onImageChange called with a new photo, or empty to remove it
  */
 @Composable
 private fun CampsiteImageSection(
-    hasImage: Boolean
+    image: String,
+    onImageChange: (String) -> Unit
 ) {
-    if (!hasImage) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var photoError by remember { mutableStateOf<String?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val picked = withContext(Dispatchers.IO) { encodeCampsiteImage(context, uri) }
+                if (picked == null) {
+                    photoError = "Could not use that photo, try another one."
+                } else {
+                    photoError = null
+                    onImageChange(picked)
+                }
+            }
+        }
+    }
+    val pickPhoto = {
+        photoPicker.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+
+    if (image.isBlank()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(130.dp)
+                .clickable(onClickLabel = "Upload campsite image", onClick = pickPhoto)
                 .drawBehind {
                     drawRoundRect(
                         color = CardBorder,
@@ -334,7 +373,7 @@ private fun CampsiteImageSection(
                 )
 
                 Text(
-                    text = "JPG or PNG · Up to 10 MB",
+                    text = "JPG or PNG",
                     fontSize = 11.sp,
                     color = SecondaryText
                 )
@@ -345,44 +384,60 @@ private fun CampsiteImageSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(160.dp)
-                .background(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF789578),
-                            Color(0xFF41664D)
-                        )
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                )
         ) {
-            // Placeholder until actual campsite images are loaded
-            Icon(
-                imageVector = Icons.Outlined.Terrain,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(48.dp)
-                    .align(Alignment.Center),
-                tint = Color.White
+            CampsitePhoto(
+                image = image,
+                modifier = Modifier.fillMaxSize(),
+                iconSize = 48.dp
             )
 
-            Surface(
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(12.dp),
-                shape = RoundedCornerShape(7.dp),
-                color = CardBackground
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Change Image",
-                    modifier = Modifier.padding(
-                        horizontal = 12.dp,
-                        vertical = 8.dp
-                    ),
-                    fontSize = 11.sp,
-                    color = PrimaryColor
-                )
+                Surface(
+                    onClick = { onImageChange("") },
+                    shape = RoundedCornerShape(7.dp),
+                    color = CardBackground
+                ) {
+                    Text(
+                        text = "Remove Image",
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 8.dp
+                        ),
+                        fontSize = 11.sp,
+                        color = ErrorColor
+                    )
+                }
+
+                Surface(
+                    onClick = pickPhoto,
+                    shape = RoundedCornerShape(7.dp),
+                    color = CardBackground
+                ) {
+                    Text(
+                        text = "Change Image",
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 8.dp
+                        ),
+                        fontSize = 11.sp,
+                        color = PrimaryColor
+                    )
+                }
             }
         }
+    }
+
+    photoError?.let {
+        Text(
+            text = it,
+            fontSize = 11.sp,
+            color = ErrorColor
+        )
     }
 }
 

@@ -22,8 +22,7 @@ private val sampleCampsite = CampsiteFormData(
     campsiteRules = "Arrival is between 2 PM and 6 PM. Quiet hours are 10 PM to 7 AM. Campfires are permitted in designated pits only. Please keep pets on a short lead and clean up after them. No amplified music.",
     cancellationPolicy = "Cancellations made more than 7 days before arrival receive a full refund. Cancellations made within 7 days receive a 50% refund. No refunds are issued for same-day cancellations.",
     confirmationRequired = true,
-    isActive = true,
-    hasPromoImage = true
+    isActive = true
 )
 
 /**

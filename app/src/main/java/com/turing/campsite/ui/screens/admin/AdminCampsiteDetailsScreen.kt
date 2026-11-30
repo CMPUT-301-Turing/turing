@@ -54,7 +54,7 @@ fun AdminCampsiteDetailsScreen(
             }
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                CampsiteCover(campsite.name, campsite.location)
+                CampsiteCover(campsite.name, campsite.location, campsite.imageUrl)
                 Column(
                     Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)

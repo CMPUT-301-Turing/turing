@@ -4,6 +4,7 @@
 package com.turing.campsite.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,7 +57,16 @@ fun ColumnScope.CampsiteDetailsContent(
 ) {
     Spacer(modifier = Modifier.height(2.dp))
 
-    CampsitePhotoGallery(imageColor = Color(0xFF82967A))
+    if (campsite.imageUrl.isNotBlank()) {
+        CampsitePhoto(
+            image = campsite.imageUrl,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+        )
+    } else {
+        CampsitePhotoGallery(imageColor = Color(0xFF82967A))
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -368,7 +379,8 @@ fun CampsiteReviewsSection(
 @Composable
 fun CampsiteCover(
     name: String,
-    location: String
+    location: String,
+    image: String = ""
 ) {
     Box(
         modifier = Modifier
@@ -384,14 +396,35 @@ fun CampsiteCover(
                 )
             )
     ) {
-        Icon(
-            imageVector = Icons.Outlined.Terrain,
-            contentDescription = null,
-            modifier = Modifier
-                .size(72.dp)
-                .align(Alignment.Center),
-            tint = Color.White.copy(alpha = 0.45f)
-        )
+        val photo = remember(image) { decodeImage(image) }
+        if (photo != null) {
+            Image(
+                bitmap = photo,
+                contentDescription = "Campsite photo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Darken the bottom so the white name stays readable
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0xCC243B30))
+                        )
+                    )
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.Terrain,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(72.dp)
+                    .align(Alignment.Center),
+                tint = Color.White.copy(alpha = 0.45f)
+            )
+        }
 
         Column(
             modifier = Modifier

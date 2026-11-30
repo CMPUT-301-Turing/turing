@@ -244,4 +244,15 @@ class CampsiteViewModelTest {
         assertEquals(4.0, viewModel.selectedCampsite!!.ratingAverage, 0.001)
         assertEquals(1, viewModel.reviews.size)
     }
+
+    @Test
+    fun setImage_empty_photoRemovedFromList() = runBlocking<Unit> {
+        doReturn(listOf(pinewood.copy(imageUrl = "abc"), lakeside)).`when`(repository).listAll()
+        viewModel.loadAll()
+
+        viewModel.setImage("c1", "")
+
+        verify(repository).setImage("c1", "")
+        assertEquals("", viewModel.campsites[0].imageUrl) // was "abc"
+    }
 }
