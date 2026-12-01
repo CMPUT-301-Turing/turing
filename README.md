@@ -82,14 +82,23 @@ Open the project in **Android Studio**, sync Gradle, and run
 
 ## AI Use Disclosure
 
-Parts of this project were developed with help from AI tools (Claude, by Anthropic).
-AI was used to:
+Throughout the development of this project, team members used AI tools, including Claude (Anthropic) and ChatGPT (OpenAI), to assist with software development, testing, debugging, and documentation.
 
-- Review code and find bugs, including auditing the app against the project's user stories
-- Help debug failing builds and CI tests, and suggest fixes (e.g. updating
-  `OwnerRegisterNewCampsiteScreenTest` after create-mode validation was added)
-- Explain Android, Jetpack Compose, and Firebase concepts and point to documentation
-- Help organize project documentation, such as matching PRs to user stories for the work split
+AI assistance was used for the following purposes:
 
-All AI-suggested code and text was reviewed, tested, and edited by team members
-before being committed. Team members are responsible for all submitted work.
+- Generating and modifying portions of application code and automated tests.
+- Reviewing code for bugs, inconsistencies, and potential improvements.
+- Debugging application behaviour, Firebase interactions, build failures, and CI tests.
+- Assisting with feature integration, refactoring, and merge conflict resolution.
+- Explaining Android, Jetpack Compose, Kotlin, and Firebase concepts.
+- Preparing and organizing project documentation.
+
+### Extent of AI Usage
+
+AI assistance was used extensively throughout the development process, although the extent and nature of its use varied between team members and features. In some cases, AI was used primarily for troubleshooting, while in others it contributed directly to implementation and test generation.
+
+Because AI assistance was integrated iteratively into the development process, an accurate percentage of AI-generated code cannot be reliably determined.
+
+Team members contributed to requirements analysis, architectural decisions, implementation, integration, code review, and testing. Individual AI assistance disclosures are included in most relevant source files to document the tools used, dates, and scope of assistance.
+
+The team takes responsibility for the correctness, functionality, and quality of all submitted work, including code and documentation produced with AI assistance.
